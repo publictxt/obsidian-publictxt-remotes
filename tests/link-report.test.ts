@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkReport, noteLine, type NoteLinks } from '../src/links/report.ts';
+import { linkReport, noteLine, readReportState, type NoteLinks } from '../src/links/report.ts';
 
 const note = (path: string, over: Partial<NoteLinks> = {}): NoteLinks => ({ path, changed: 0, matched: 0, left: [], error: null, ...over });
 
@@ -40,4 +40,26 @@ test('a note line: fixed, left, or why not', () => {
 test('mirrors are named so', () => {
 	const r = linkReport([note('m.md', { changed: 2 }), note('n.md', { error: 'gone' })], 'mirror');
 	assert.equal(r.summary, 'Fixed 2 links in 1 of 2 mirrors. 1 mirror left as it was.');
+});
+
+test('a report tab keeps its state, read back as it was', () => {
+	const state = { title: 'Fork links', report: linkReport([note('a.md', { changed: 1, left: ['[[X]]'] }), note('b.md', { error: 'gone' })], 'fork') };
+	assert.deepEqual(readReportState(JSON.parse(JSON.stringify(state))), state);
+});
+
+test('a saved state that is not a report is none', () => {
+	const ok = { path: 'a.md', changed: 1, matched: 0, left: [], error: null };
+	for (const bad of [
+		null,
+		{},
+		{ title: 'T' },
+		{ title: 'T', report: { summary: 'S' } },
+		{ title: 'T', report: { summary: 'S', notes: [{ ...ok, path: 3 }] } },
+		{ title: 'T', report: { summary: 'S', notes: [{ ...ok, left: [1] }] } },
+		{ title: 'T', report: { summary: 'S', notes: [{ ...ok, error: 5 }] } },
+		{ title: 'T', report: { summary: 'S', notes: [{ ...ok, changed: '1' }] } },
+	]) {
+		assert.equal(readReportState(bad), null, JSON.stringify(bad));
+	}
+	assert.ok(readReportState({ title: 'T', report: { summary: 'S', notes: [ok] } }));
 });

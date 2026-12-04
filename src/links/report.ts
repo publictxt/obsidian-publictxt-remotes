@@ -1,6 +1,8 @@
 // Fixing the links of every fork or mirror (docs/features/links.md#every-fork-or-mirror): what came of each, and the
 // report of it all. Pure: the vault side is all-run.ts.
 
+import { isRecord } from '../util/validate.ts';
+
 /** What came of fixing one note's links. */
 export interface NoteLinks {
 	path: string;
@@ -57,4 +59,27 @@ export function noteLine(r: NoteLinks): string {
 	if (r.changed) parts.push(`Fixed ${r.changed} ${plural(r.changed, 'link')}${r.matched ? `, ${r.matched} by matching` : ''}.`);
 	if (r.left.length) parts.push(`No note of its name: ${r.left.join(', ')}`);
 	return parts.join(' ');
+}
+
+/** A report as a tab keeps it: its title and the report. */
+export interface ReportState {
+	title: string;
+	report: LinkReport;
+}
+
+/** A tab's saved state, if it is a report; `null` otherwise. */
+export function readReportState(v: unknown): ReportState | null {
+	if (!isRecord(v) || typeof v.title !== 'string' || !isRecord(v.report)) return null;
+	const { summary, notes } = v.report;
+	if (typeof summary !== 'string' || !Array.isArray(notes)) return null;
+	const read: NoteLinks[] = [];
+	for (const n of notes as unknown[]) {
+		if (!isRecord(n) || typeof n.path !== 'string') return null;
+		const { changed, matched, left, error } = n;
+		if (typeof changed !== 'number' || typeof matched !== 'number') return null;
+		if (!Array.isArray(left) || !left.every((l) => typeof l === 'string')) return null;
+		if (error !== null && typeof error !== 'string') return null;
+		read.push({ path: n.path, changed, matched, left, error });
+	}
+	return { title: v.title, report: { summary, notes: read } };
 }

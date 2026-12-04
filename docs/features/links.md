@@ -75,7 +75,9 @@ links back as upstream wrote them), then does each note in turn behind a progres
 carrying on past one it can't do. A modal reports it: one line for them all (links fixed, in
 how many notes, how many by matching; broken links left; notes left), then each note with
 something to say, by path, which opens it: links fixed, the broken links no note has the name
-of, as written, or why it was left. Notes with nothing to fix aren't listed. A fork for review
+of, as written, or why it was left. Notes with nothing to fix aren't listed. **Open in tab** moves
+the report to a tab of its own (`publictxt-link-report`), kept with the workspace until closed;
+notes opened from it open in a new tab, beside it. Nothing is written to the vault. A fork for review
 has its links in a fence, so none.
 
 A note is written once (`vault.process`), only if a link changed, and not at all if a cached link
@@ -88,4 +90,4 @@ don't count as edits ([fork-update.md](fork-update.md)).
 
 Pure: `src/links/links.ts`, `src/copy/link-text.ts`. Vault: `src/links/rewrite-run.ts` (what a link becomes),
 `src/links/run.ts` (the note, after a fork), `src/links/cursor-run.ts` (the link under the cursor).
-Every fork or mirror: `src/links/report.ts` (pure), `src/links/all-run.ts`, `src/ui/link-report-modal.ts`.
+Every fork or mirror: `src/links/report.ts` (pure), `src/links/all-run.ts`, `src/ui/link-report.ts`.

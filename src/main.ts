@@ -17,6 +17,7 @@ import { unwrapActive } from './fork/review-run.ts';
 import { convertActive, fixActive, matchActive, type LinkWork } from './links/run.ts';
 import { workAtCursor } from './links/cursor-run.ts';
 import { fixAllCopies } from './links/all-run.ts';
+import { LinkReportView, VIEW_TYPE_LINK_REPORT } from './ui/link-report.ts';
 import { ForkLists } from './fork/fork-lists.ts';
 import { snapshotAndTell } from './snapshot/run.ts';
 import { SourceTags } from './tags/run.ts';
@@ -44,6 +45,7 @@ export default class PublicTxtPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_CHECK, (leaf) => new CheckView(leaf, this));
 		this.registerView(VIEW_TYPE_UPSTREAM, (leaf) => new UpstreamView(leaf, this));
 		this.registerView(VIEW_TYPE_PREVIEW, (leaf) => new PreviewView(leaf, this));
+		this.registerView(VIEW_TYPE_LINK_REPORT, (leaf) => new LinkReportView(leaf));
 		this.addRibbonIcon('git-compare', 'Check sources', () => void this.showAndCheck());
 		this.addCommand({ id: 'check-sources', name: 'Check sources', callback: () => void this.showAndCheck() });
 		this.addCommand({ id: 'open-check-view', name: 'Open check view', callback: () => void this.showCheckView() });

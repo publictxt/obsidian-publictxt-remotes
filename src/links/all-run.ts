@@ -5,7 +5,7 @@ import { Notice, type App } from 'obsidian';
 import { errorText } from '../remote/vault-host.ts';
 import { scanForks, scanMirrors } from '../sources/forks.ts';
 import { ConfirmModal } from '../ui/confirm-modal.ts';
-import { LinkReportModal } from '../ui/link-report-modal.ts';
+import { LinkReportModal } from '../ui/link-report.ts';
 import { linkReport, type CopyKind, type NoteLinks } from './report.ts';
 import { workOn } from './run.ts';
 
@@ -39,7 +39,7 @@ async function fixAll(app: App, paths: readonly string[], kind: CopyKind): Promi
 	} finally {
 		progress.hide();
 	}
-	new LinkReportModal(app, linkReport(results, kind), kind === 'fork' ? 'Fork links' : 'Mirror links').open();
+	new LinkReportModal(app, { title: kind === 'fork' ? 'Fork links' : 'Mirror links', report: linkReport(results, kind) }).open();
 }
 
 /** Fixes the links of the note at `path`. Never throws: what went wrong is in the result. */
