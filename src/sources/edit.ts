@@ -4,6 +4,7 @@
 import { normalizeSource, type Source } from './schema.ts';
 import type { Follow } from './follow-note.ts';
 import { comboText } from '../tags/combo.ts';
+import { vaultFolderInput } from '../util/validate.ts';
 import { canonicalRepoUrl, defaultRemoteName, isLocalRepo, localPathInput, remoteNameProblem } from './repo-url.ts';
 
 /** What the source form holds: raw text, one path per line for lists. */
@@ -37,6 +38,7 @@ const NOT_A_URL = 'Repo URL: use https://host/owner/repo or git@host:owner/repo.
 const FOLDER_AS_URL = 'Repo URL: that\'s a folder. Enter it as the local path.';
 const NOT_A_PATH = 'Local path: enter a folder on this computer, like /home/me/notes.';
 const URL_AS_PATH = 'Local path: that\'s a repo URL. Enter it as the repo URL.';
+const NOT_A_FOLDER = 'Mirror folder: enter a vault folder, like notes/mirrors.';
 
 /** A follow as form text, for editing. `localPath`: its folder on this computer, if set. */
 export function sourceToForm(f: Follow, localPath: string | null): SourceForm {
@@ -65,6 +67,7 @@ function whereProblem(f: SourceForm): string | null {
 export function formToSource(f: SourceForm, name: string): Checked {
 	const problem = whereProblem(f);
 	if (problem) return { ok: false, error: problem };
+	if (vaultFolderInput(f.folder) === null) return { ok: false, error: NOT_A_FOLDER };
 	const source = normalizeSource(
 		{
 			url: f.url,

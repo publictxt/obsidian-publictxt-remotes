@@ -1,6 +1,7 @@
 // Where forks go in the vault (docs/features/fork.md): the choice the fork modal offers, and
 // what comes of it. Pure.
 
+import { vaultFolderInput } from '../util/validate.ts';
 import { forkPath, freePath } from './fork.ts';
 
 /**
@@ -91,11 +92,8 @@ export type TypedValue = { ok: true; value: string } | { ok: false; error: strin
 
 /** A vault folder as typed: slashes at the ends dropped; `''` is the vault root. */
 export function checkFolder(input: string): TypedValue {
-	const value = input.trim().replace(/^\/+|\/+$/g, '');
-	if (value.split('/').some((part) => part === '.' || part === '..' || (part === '' && value !== ''))) {
-		return { ok: false, error: 'Enter a vault folder, like notes/forks.' };
-	}
-	return { ok: true, value };
+	const value = vaultFolderInput(input);
+	return value === null ? { ok: false, error: 'Enter a vault folder, like notes/forks.' } : { ok: true, value };
 }
 
 /** A note's name as typed, without `.md`. Folders are chosen apart, so no slashes. */

@@ -24,6 +24,17 @@ export function repoPath(v: unknown): string | null {
 }
 
 /**
+ * A vault folder as typed or stored, trimmed of spaces and of slashes at its ends; `''` is the
+ * vault root. `null` if it isn't one: an empty, `.` or `..` part, which could put files outside the
+ * vault, or a backslash, which Obsidian's `normalizePath` makes a slash.
+ */
+export function vaultFolderInput(input: string): string | null {
+	const folder = input.trim().replace(/^\/+|\/+$/g, '');
+	if (folder === '') return '';
+	return !folder.includes('\\') && folder.split('/').every((p) => p !== '' && p !== '.' && p !== '..') ? folder : null;
+}
+
+/**
  * Whether a path from a repo's tree can name a file in it: no empty, `.`, `..` or `.git` part, and
  * no backslash, which Obsidian's `normalizePath` turns into a slash. Git takes such a tree from a
  * server without a word (`fetch.fsckObjects` is off by default), and a file at `../x` would be

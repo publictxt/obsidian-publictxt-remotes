@@ -2,7 +2,7 @@
 // Pure: no Obsidian runtime imports, so tests run under plain Node.
 
 import { canonicalRepoUrl, localKey, localPathInput, remoteNameProblem, sourceKey } from './repo-url.ts';
-import { isRecord, isSha, repoPath, str } from '../util/validate.ts';
+import { isRecord, isSha, repoPath, str, vaultFolderInput } from '../util/validate.ts';
 import { readCombos, type TagCombo } from '../tags/combo.ts';
 
 export const DATA_VERSION = 1;
@@ -75,9 +75,10 @@ export const DEFAULT_DATA: PublicTxtData = {
 	checkFrom: {},
 };
 
-/** Vault-relative folder without surrounding slashes, or `null`. */
+/** Vault-relative folder without surrounding slashes, or `null`: none, or not a vault folder (`vaultFolderInput`). */
 function vaultFolder(v: unknown): string | null {
-	return str(v)?.replace(/^\/+|\/+$/g, '') ?? null;
+	const s = str(v);
+	return s === null ? null : vaultFolderInput(s);
 }
 
 function uniq(xs: string[]): string[] {
@@ -151,8 +152,8 @@ export function normalizeData(v: unknown): PublicTxtData {
 		}
 	}
 
-	// `''` is the vault root, so only a missing key takes the default.
-	const communityFolder = typeof r.communityFolder === 'string' ? (vaultFolder(r.communityFolder) ?? '') : DEFAULT_DATA.communityFolder;
+	// `''` is the vault root, so only a missing key, or one that isn't a vault folder, takes the default.
+	const communityFolder = typeof r.communityFolder !== 'string' ? DEFAULT_DATA.communityFolder : r.communityFolder.trim() === '' ? '' : (vaultFolder(r.communityFolder) ?? DEFAULT_DATA.communityFolder);
 	const forkFolder = vaultFolder(r.forkFolder) ?? DEFAULT_DATA.forkFolder;
 	const clonesFolder = vaultFolder(r.clonesFolder) || DEFAULT_DATA.clonesFolder;
 	const gitPath = str(r.gitPath) ?? DEFAULT_DATA.gitPath;

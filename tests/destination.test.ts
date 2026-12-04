@@ -87,6 +87,7 @@ test('checkFolder: slashes at the ends dropped; empty is the root; no . or .. or
 	assert.equal(checkFolder('../x').ok, false);
 	assert.equal(checkFolder('a/./b').ok, false);
 	assert.equal(checkFolder('a//b').ok, false);
+	assert.equal(checkFolder('..\\x').ok, false);
 });
 
 test('checkName: trimmed, .md dropped, not empty, no slashes', () => {
