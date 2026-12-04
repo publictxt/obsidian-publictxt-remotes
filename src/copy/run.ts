@@ -3,7 +3,8 @@
 
 import { App, getFrontMatterInfo, parseYaml, type TFile } from 'obsidian';
 import { isRecord } from '../util/validate.ts';
-import { ensureFolder, needVaultPath } from '../util/vault.ts';
+import { ensureFolder } from '../util/vault.ts';
+import { needCopyPath, type CopyPlace } from './place-run.ts';
 import { sameText, type NoteParts } from './edited.ts';
 
 /** A note taken apart: its front matter parsed (`null`: none, or not valid YAML) and the text after it. */
@@ -30,9 +31,12 @@ function needFrontMatter(text: string): void {
 	}
 }
 
-/** Creates the note at `path` with `text`, then `write` adds its provenance keys. Never overwrites, nor writes outside the vault's shown files (`needVaultPath`). */
-export async function writeWithProvenance(app: App, path: string, text: string, write: (front: Record<string, unknown>) => void): Promise<TFile> {
-	needVaultPath(app, path);
+/**
+ * Creates the note at `path` with `text`, then `write` adds its provenance keys. Never overwrites,
+ * nor writes where `place` keeps it out of (`needCopyPath`).
+ */
+export async function writeWithProvenance(app: App, place: CopyPlace, path: string, text: string, write: (front: Record<string, unknown>) => void): Promise<TFile> {
+	needCopyPath(app, place, path);
 	needFrontMatter(text);
 	if (app.vault.getAbstractFileByPath(path)) throw new Error(`${path} already exists.`);
 	const slash = path.lastIndexOf('/');

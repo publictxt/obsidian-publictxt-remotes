@@ -29,7 +29,13 @@ Never outside the vault, nor in its config folder (`Vault#configDir`) or any hid
 which Obsidian neither shows nor indexes, so a file already there would go unseen
 (`vaultPathProblem()`, `src/util/validate.ts`). Every note and attachment written by mirror,
 fork or update, and a mirror moved to become a fork, is checked first (`needVaultPath()`); one
-that fails isn't written, and the notice says why. Upstream's paths are made safe before this
+that fails isn't written, and the notice says why.
+
+Nor in the plugin's own folders (`placeProblem()`, `src/copy/place.ts`; `needCopyPath()`,
+`src/copy/place-run.ts`): nothing in `follows/` or the clones folder, and no fork in a followed
+source's mirror folder (`mirrorFolderOf()`), where it would pass for upstream's. The community
+folder around them takes forks. The fork modal checks the plan first (`VaultLook.refused`), so it
+says why before writing. Upstream's paths are made safe before this
 ([git.md](git.md)), so this catches a folder from settings or a follow note, and a repo's own
 hidden folders (`.github/`).
 

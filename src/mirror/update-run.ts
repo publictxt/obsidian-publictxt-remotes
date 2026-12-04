@@ -1,6 +1,7 @@
 // Updating mirrors from upstream (docs/features/mirror.md): the Obsidian side of update.ts. An
 // update overwrites a mirror, and asks first only when it was edited, or may have been.
 
+import { pluginFolders, type CopyPlace } from '../copy/place-run.ts';
 import { App, Notice, type TFile } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import type { MirrorChange } from '../check/check.ts';
@@ -27,6 +28,8 @@ interface Upstream {
 	head: Head;
 	/** The source's mirror folder, where attachments go. */
 	folder: string;
+	/** Where attachments may go. */
+	place: CopyPlace;
 }
 
 /** The upstream files `notes` (by upstream path, with the text written) use, copied to the mirror folder. */
@@ -34,7 +37,7 @@ async function attachmentsOfUpdated(up: Upstream, notes: readonly { path: string
 	if (!notes.length) return noAttachments();
 	try {
 		const { files } = await up.host.tree(up.source.url, up.head.tree);
-		return await copyAttachments(up.app, up.host, up.source.url, files, up.folder, notes);
+		return await copyAttachments(up.app, up.host, up.source.url, files, up.folder, notes, up.place);
 	} catch (e) {
 		return { ...noAttachments(), failed: [errorText(e)] };
 	}
@@ -113,7 +116,7 @@ async function updateNotes(up: Upstream, change: NewVersion, agreed: ReadonlySet
 /** What `source`'s mirrors are updated from: its head, as the last check saw it. */
 function upstream(plugin: PublicTxtPlugin, source: MirrorSource, head: Head): Upstream {
 	const { app, data } = plugin;
-	return { app, host: vaultHost(app, data), source, head, folder: mirrorFolderOf(data.communityFolder, source.folder, source.name) };
+	return { app, host: vaultHost(app, data), source, head, folder: mirrorFolderOf(data.communityFolder, source.folder, source.name), place: { kind: 'mirror', folders: pluginFolders(app, data) } };
 }
 
 /** Brings the last check in line with what updating each upstream file came to. Gives those not mirrored any more. */

@@ -7,6 +7,8 @@ import { splitLink } from '../copy/link-text.ts';
 import { wrap } from '../copy/review.ts';
 import { webText } from '../copy/risk.ts';
 import { checkBeforeCopy, type CopyPlan } from '../copy/risk-run.ts';
+import { placeProblem } from '../copy/place.ts';
+import { needCopyPath, pluginFolders, type CopyPlace } from '../copy/place-run.ts';
 import { noteParts, writeWithProvenance } from '../copy/run.ts';
 import { openPreview } from '../preview/run.ts';
 import type PublicTxtPlugin from '../main.ts';
@@ -16,7 +18,7 @@ import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { readMirrorMeta, setReview, writeForkMeta, type ForkMeta, type Mirror } from '../sources/fork-meta.ts';
 import { ForkModal } from '../ui/fork-modal.ts';
-import { ensureFolder, needVaultPath } from '../util/vault.ts';
+import { ensureFolder } from '../util/vault.ts';
 import { copyForkAttachments, type ForkedNote } from './attachments-run.ts';
 import { initialDestination, type PlannedFork, type VaultLook } from './destination.ts';
 import { newForkMeta } from './fork.ts';
@@ -49,9 +51,11 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 			if (!files.has(only)) throw new Error(`${only} is not in ${from.head?.branch ?? from.name} any more.`);
 		}
 
-		// A mirror may be forked where it is: its own path isn't in its way.
+		// A mirror moved out of its mirror folder by hand may be forked where it is: its own path isn't in its way.
+		// In its mirror folder it may not (`placeProblem`).
 		const moving = new Set(paths.map((p) => mirrors.get(p)?.path).filter((p): p is string => p !== undefined));
-		const look = lookAt(app);
+		const place: CopyPlace = { kind: 'fork', folders: pluginFolders(app, data) };
+		const look = lookAt(app, place);
 		const vault: VaultLook = { ...look, taken: (p) => look.taken(p) && !moving.has(normalizePath(p)) };
 		const initial = initialDestination(paths, data);
 		const forks = scanForks(app);
@@ -64,7 +68,7 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 		let review = new Set<string>();
 		const one = async (fork: PlannedFork): Promise<TFile> => {
 			const mirror = mirrors.get(fork.path);
-			const { file, text } = mirror ? await forkMirror(app, mirror, normalizePath(fork.to)) : await forkTo(app, from, files, texts, fork, review.has(fork.path));
+			const { file, text } = mirror ? await forkMirror(app, place, mirror, normalizePath(fork.to)) : await forkTo(app, place, from, files, texts, fork, review.has(fork.path));
 			if (mirror) moved.push(fork.path);
 			forked.push({ path: fork.path, text, to: file.path, mirrored: mirror !== undefined });
 			return file;
@@ -106,7 +110,7 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 			// The mirrors forked are mirrors no more: off the last check's lists.
 			plugin.mirrorsNow(from.url, { drop: moved });
 			done?.();
-			const att = await forkAttachments(app, host, from, files, mirrorFolderOf(data.communityFolder, from.folder, from.name), forked);
+			const att = await forkAttachments(app, host, from, files, mirrorFolderOf(data.communityFolder, from.folder, from.name), forked, place);
 			const skipped = asked.skip.size ? `Not forked, as you chose: ${[...asked.skip].join(', ')}.` : null;
 			const web = webText(asked.web.filter((p) => forked.some((f) => f.path === p)));
 			const wrapped = forked.filter((f) => review.has(f.path)).map((f) => f.to);
@@ -124,9 +128,9 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 }
 
 /** Copies the forks' attachments; a failure to is one of them. */
-async function forkAttachments(app: App, host: RemoteHost, from: CopySource, files: Tree['files'], mirrorFolder: string, forked: readonly ForkedNote[]): Promise<AttachmentsCopied> {
+async function forkAttachments(app: App, host: RemoteHost, from: CopySource, files: Tree['files'], mirrorFolder: string, forked: readonly ForkedNote[], place: CopyPlace): Promise<AttachmentsCopied> {
 	try {
-		return await copyForkAttachments(app, host, from.url, files, mirrorFolder, forked);
+		return await copyForkAttachments(app, host, from.url, files, mirrorFolder, forked, place);
 	} catch (e) {
 		return { ...noAttachments(), failed: [errorText(e)] };
 	}
@@ -172,12 +176,12 @@ async function forkSeveral(from: CopySource, plan: readonly PlannedFork[], one: 
 }
 
 /** Writes the file as read at the source's head to its planned vault path as a fork. Gives the note and upstream's text. */
-async function forkTo(app: App, from: CopySource, files: Tree['files'], texts: ReadonlyMap<string, string>, fork: PlannedFork, review: boolean): Promise<{ file: TFile; text: string }> {
+async function forkTo(app: App, place: CopyPlace, from: CopySource, files: Tree['files'], texts: ReadonlyMap<string, string>, fork: PlannedFork, review: boolean): Promise<{ file: TFile; text: string }> {
 	const blob = files.get(fork.path);
 	if (!from.head || !blob) throw new Error(`Not in ${from.head?.branch ?? from.name} any more.`);
 	const text = texts.get(blob);
 	if (text === undefined) throw new Error(`It can't be read from ${from.name}.`);
-	return { file: await writeFork(app, normalizePath(fork.to), text, newForkMeta(from, fork.path, from.head, blob, new Date()), review), text };
+	return { file: await writeFork(app, place, normalizePath(fork.to), text, newForkMeta(from, fork.path, from.head, blob, new Date()), review), text };
 }
 
 /**
@@ -185,7 +189,7 @@ async function forkTo(app: App, from: CopySource, files: Tree['files'], texts: R
  * mirrors' aside) and renames its `mirror_*` keys to `fork_*`. Its text stays as it is: the version it mirrors, and
  * anything edited in it. Moved, never copied: two notes of one name would split every link by name.
  */
-async function forkMirror(app: App, mirror: Mirror, to: string): Promise<{ file: TFile; text: string }> {
+async function forkMirror(app: App, place: CopyPlace, mirror: Mirror, to: string): Promise<{ file: TFile; text: string }> {
 	const file = app.vault.getFileByPath(mirror.path);
 	if (!file) throw new Error(`${mirror.path} is gone.`);
 	// From the file, not the metadata cache, which may lag.
@@ -193,7 +197,7 @@ async function forkMirror(app: App, mirror: Mirror, to: string): Promise<{ file:
 	const meta = readMirrorMeta(noteParts(text).front);
 	if (!meta || meta.path !== mirror.meta.path) throw new Error(`${mirror.path} is no longer a mirror of ${mirror.meta.path}.`);
 	if (to !== file.path) {
-		needVaultPath(app, to);
+		needCopyPath(app, place, to);
 		if (app.vault.getAbstractFileByPath(to)) throw new Error(`${to} already exists.`);
 		const slash = to.lastIndexOf('/');
 		if (slash > 0) await ensureFolder(app, to.slice(0, slash));
@@ -230,18 +234,19 @@ async function moveMirror(app: App, file: TFile, to: string): Promise<void> {
 	}
 }
 
-/** The vault as the fork modal needs to see it. */
-function lookAt(app: App): VaultLook {
+/** The vault as the fork modal needs to see it; `place`: where forks may not go. */
+function lookAt(app: App, place: CopyPlace): VaultLook {
 	return {
+		refused: (path) => placeProblem(normalizePath(path), place.kind, place.folders),
 		taken: (path) => app.vault.getAbstractFileByPath(normalizePath(path)) !== null,
 		folderExists: (folder) => app.vault.getFolderByPath(normalizePath(folder)) !== null,
 		isFile: (path) => app.vault.getFileByPath(normalizePath(path)) !== null,
 	};
 }
 
-/** Creates the note at `path` with `text` and the fork's provenance keys added; `review`: wrapped for review. Never overwrites. */
-export async function writeFork(app: App, path: string, text: string, meta: ForkMeta, review = false): Promise<TFile> {
-	return writeWithProvenance(app, path, review ? wrap(text) : text, (front) => {
+/** Creates the note at `path` with `text` and the fork's provenance keys added; `review`: wrapped for review. Never overwrites, nor writes where `place` keeps it out of. */
+export async function writeFork(app: App, place: CopyPlace, path: string, text: string, meta: ForkMeta, review = false): Promise<TFile> {
+	return writeWithProvenance(app, place, path, review ? wrap(text) : text, (front) => {
 		writeForkMeta(front, meta);
 		setReview(front, review);
 	});

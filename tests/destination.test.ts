@@ -9,7 +9,7 @@ const ONE = { layout: 'flat', folder: 'forks' } as const;
 const NESTED = { layout: 'nested', folder: 'notes/research' } as const;
 
 function vault(notes: string[] = [], files: string[] = []): VaultLook {
-	return { taken: (p) => notes.includes(p), folderExists: (f) => VAULT_FOLDERS.has(f), isFile: (p) => files.includes(p) };
+	return { taken: (p) => notes.includes(p), folderExists: (f) => VAULT_FOLDERS.has(f), isFile: (p) => files.includes(p), refused: () => null };
 }
 
 test('remoteFolder: the folder, or empty at the top', () => {
@@ -88,6 +88,12 @@ test('checkFolder: slashes at the ends dropped; empty is the root; no . or .. or
 	assert.equal(checkFolder('a/./b').ok, false);
 	assert.equal(checkFolder('a//b').ok, false);
 	assert.equal(checkFolder('..\\x').ok, false);
+});
+
+test('resolveForks: a fork the vault refuses (placeProblem) is an error', () => {
+	const refusing: VaultLook = { ...vault(), refused: (p) => (p.startsWith('follows/') ? `${p} is in follows/, which holds follow notes.` : null) };
+	assert.deepEqual(resolveForks(['follows/x.md'], SAME, null, refusing), { ok: false, error: 'follows/x.md is in follows/, which holds follow notes.' });
+	assert.equal(resolveForks(['follows/x.md'], ONE, null, refusing).ok, true);
 });
 
 test('checkName: trimmed, .md dropped, not empty, no slashes', () => {

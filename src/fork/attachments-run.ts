@@ -5,7 +5,8 @@ import { App, normalizePath } from 'obsidian';
 import { attachmentsOf, besidePath, isBeside, noAttachments, type AttachmentsCopied } from '../copy/attachments.ts';
 import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText } from '../remote/vault-host.ts';
-import { ensureFolder, needVaultPath } from '../util/vault.ts';
+import { needCopyPath, type CopyPlace } from '../copy/place-run.ts';
+import { ensureFolder } from '../util/vault.ts';
 
 /** A note just forked: its upstream path, its text as upstream wrote it, where it went, and whether it was a mirror. */
 export interface ForkedNote {
@@ -23,9 +24,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  * Copies the attachments beside each of `notes` upstream to beside its fork. A fresh fork's are
  * read from the source `url` as `files` has them; a mirror's from the mirror folder `mirrorFolder`,
  * which keeps upstream's layout. Copied, never moved: other mirrors may use them. One already
- * there is left: the same file needs nothing, and a different one is the user's.
+ * there is left: the same file needs nothing, and a different one is the user's. None goes where
+ * `place` keeps it out of.
  */
-export async function copyForkAttachments(app: App, host: RemoteHost, url: string, files: Tree['files'], mirrorFolder: string, notes: readonly ForkedNote[]): Promise<AttachmentsCopied> {
+export async function copyForkAttachments(app: App, host: RemoteHost, url: string, files: Tree['files'], mirrorFolder: string, notes: readonly ForkedNote[], place: CopyPlace): Promise<AttachmentsCopied> {
 	const out = noAttachments();
 	let mirrored: Map<string, string> | null = null;
 	/** The mirror folder's files: upstream path → vault path. */
@@ -62,7 +64,7 @@ export async function copyForkAttachments(app: App, host: RemoteHost, url: strin
 
 	for (const t of todo) {
 		try {
-			needVaultPath(app, t.to);
+			needCopyPath(app, place, t.to);
 			if (app.vault.getFolderByPath(t.to)) throw new Error(`${t.to} is a folder.`);
 			const bytes = await t.read();
 			const there = app.vault.getFileByPath(t.to);

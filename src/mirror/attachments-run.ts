@@ -5,7 +5,8 @@ import { App, normalizePath, type TFile } from 'obsidian';
 import { attachmentState, attachmentsOf, gitBlobSha, noAttachments, unusedAttachments, type AttachmentsCopied } from '../copy/attachments.ts';
 import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText } from '../remote/vault-host.ts';
-import { ensureFolder, needVaultPath } from '../util/vault.ts';
+import { needCopyPath, type CopyPlace } from '../copy/place-run.ts';
+import { ensureFolder } from '../util/vault.ts';
 import { mirrorPath } from './mirror.ts';
 
 /** `bytes` as an `ArrayBuffer` of its own, as the vault writes them. */
@@ -17,14 +18,15 @@ function bufferOf(bytes: Uint8Array): ArrayBuffer {
  * Copies the attachments of `notes` (each by its upstream path and text) from the source `url`,
  * as `files` has them, into the mirror folder `folder` at their upstream paths, so the notes'
  * links find them. One already there is overwritten only if it is an earlier upstream version.
+ * None goes where `place` keeps it out of.
  */
-export async function copyAttachments(app: App, host: RemoteHost, url: string, files: Tree['files'], folder: string, notes: readonly { path: string; text: string }[]): Promise<AttachmentsCopied> {
+export async function copyAttachments(app: App, host: RemoteHost, url: string, files: Tree['files'], folder: string, notes: readonly { path: string; text: string }[], place: CopyPlace): Promise<AttachmentsCopied> {
 	const out = noAttachments();
 	const todo: { path: string; blob: string; to: string; held: { file: TFile; sha: string } | null }[] = [];
 	for (const [path, blob] of attachmentsOf(notes, files)) {
 		const to = normalizePath(mirrorPath(folder, path));
 		try {
-			needVaultPath(app, to);
+			needCopyPath(app, place, to);
 			if (app.vault.getFolderByPath(to)) throw new Error(`${to} is a folder.`);
 			const file = app.vault.getFileByPath(to);
 			if (!file) {
