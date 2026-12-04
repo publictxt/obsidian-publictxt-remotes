@@ -16,7 +16,7 @@ import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { readMirrorMeta, setReview, writeForkMeta, type ForkMeta, type Mirror } from '../sources/fork-meta.ts';
 import { ForkModal } from '../ui/fork-modal.ts';
-import { ensureFolder } from '../util/vault.ts';
+import { ensureFolder, needVaultPath } from '../util/vault.ts';
 import { copyForkAttachments, type ForkedNote } from './attachments-run.ts';
 import { initialDestination, type PlannedFork, type VaultLook } from './destination.ts';
 import { newForkMeta } from './fork.ts';
@@ -193,6 +193,7 @@ async function forkMirror(app: App, mirror: Mirror, to: string): Promise<{ file:
 	const meta = readMirrorMeta(noteParts(text).front);
 	if (!meta || meta.path !== mirror.meta.path) throw new Error(`${mirror.path} is no longer a mirror of ${mirror.meta.path}.`);
 	if (to !== file.path) {
+		needVaultPath(app, to);
 		if (app.vault.getAbstractFileByPath(to)) throw new Error(`${to} already exists.`);
 		const slash = to.lastIndexOf('/');
 		if (slash > 0) await ensureFolder(app, to.slice(0, slash));

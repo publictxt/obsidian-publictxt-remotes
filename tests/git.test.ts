@@ -66,6 +66,18 @@ test('parsers', () => {
 	);
 });
 
+test('parsers: a path that can\'t name a file is left out', () => {
+	assert.deepEqual(
+		[...parseLsTree('100644 blob aaa\t../x.png\x00100644 blob bbb\ta/.GIT/hooks/p\x00100644 blob ccc\t..\\x.png\x00100644 blob ddd\tok.md\x00')],
+		[['ok.md', 'ddd']],
+	);
+	assert.deepEqual(parseNameStatus('A\0../x.md\0R100\0../old.md\0new.md\0R100\0old.md\0../new.md\0C100\0ok.md\0../c.md\0R100\0../a\0../b\0M\0ok.md\0'), [
+		{ path: 'new.md', status: 'added', from: null },
+		{ path: 'old.md', status: 'removed', from: null },
+		{ path: 'ok.md', status: 'modified', from: null },
+	]);
+});
+
 test('parseNumstat: lines added and removed; nothing for no difference; null for binary', () => {
 	assert.deepEqual(parseNumstat('12\t3\taaa => bbb\n'), { added: 12, removed: 3 });
 	assert.deepEqual(parseNumstat(''), { added: 0, removed: 0 });
@@ -121,6 +133,23 @@ test('clone, head, tree, changes, blob, then a force-push', async () => {
 	// A commit is as good as its tree, a rewritten one too; one that isn't here is an error.
 	assert.deepEqual([...(await h.tree(REPO, c2)).files.keys()].sort(), ['notes/m.md', 'wiki/a.md', 'wiki/new.md']);
 	await assert.rejects(h.tree(REPO, 'f'.repeat(40)), RemoteError);
+});
+
+test('a tree with a `..` entry, as a server can send one: its files are left out', async () => {
+	// git mktree takes `..`, and a fetch takes the tree without a word.
+	const bare = join(root, 'crafted.git');
+	execFileSync('git', ['init', '-q', '--bare', bare]);
+	const git = (input: string, ...args: string[]) => execFileSync('git', args, { cwd: bare, input, encoding: 'utf8' }).trim();
+	const blob = git('pwned\n', 'hash-object', '-w', '--stdin');
+	const inner = git(`100644 blob ${blob}\tescape.png\n`, 'mktree');
+	const top = git(`040000 tree ${inner}\t..\n100644 blob ${blob}\tnote.md\n`, 'mktree');
+	const c = git('', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', top, '-m', 'x');
+	git('', 'update-ref', 'refs/heads/main', c);
+	git('', 'symbolic-ref', 'HEAD', 'refs/heads/main');
+
+	const h = new GitHost({ run: gitRunner(), cacheDir: join(root, 'crafted-remotes'), join, exists: pathExists, remote: () => fileUrl(bare) });
+	const head = await h.head('https://example.com/evil/repo', null);
+	assert.deepEqual([...(await h.tree('https://example.com/evil/repo', head.tree)).files.keys()], ['note.md']);
 });
 
 test('a local source: fetched from the folder the mapping gives, which can move', async () => {

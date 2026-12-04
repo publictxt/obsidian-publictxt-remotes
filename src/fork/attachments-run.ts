@@ -5,7 +5,7 @@ import { App, normalizePath } from 'obsidian';
 import { attachmentsOf, besidePath, isBeside, noAttachments, type AttachmentsCopied } from '../copy/attachments.ts';
 import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText } from '../remote/vault-host.ts';
-import { ensureFolder } from '../util/vault.ts';
+import { ensureFolder, needVaultPath } from '../util/vault.ts';
 
 /** A note just forked: its upstream path, its text as upstream wrote it, where it went, and whether it was a mirror. */
 export interface ForkedNote {
@@ -62,6 +62,7 @@ export async function copyForkAttachments(app: App, host: RemoteHost, url: strin
 
 	for (const t of todo) {
 		try {
+			needVaultPath(app, t.to);
 			if (app.vault.getFolderByPath(t.to)) throw new Error(`${t.to} is a folder.`);
 			const bytes = await t.read();
 			const there = app.vault.getFileByPath(t.to);

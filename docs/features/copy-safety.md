@@ -23,6 +23,16 @@ tell edits by matching the version it came from; a converted one would read as e
 be wrapped for review ([below](#fork-for-review)). `defused()` is for rendering only: its
 zero-width spaces are invisible, and in a note they would break queries and copied code unseen.
 
+## Where a copy may go
+
+Never outside the vault, nor in its config folder (`Vault#configDir`) or any hidden file or folder,
+which Obsidian neither shows nor indexes, so a file already there would go unseen
+(`vaultPathProblem()`, `src/util/validate.ts`). Every note and attachment written by mirror,
+fork or update, and a mirror moved to become a fork, is checked first (`needVaultPath()`); one
+that fails isn't written, and the notice says why. Upstream's paths are made safe before this
+([git.md](git.md)), so this catches a folder from settings or a follow note, and a repo's own
+hidden folders (`.github/`).
+
 ## When
 
 - **Mirror** (check view, command): every page to mirror is read first (`host.blobs()`, one

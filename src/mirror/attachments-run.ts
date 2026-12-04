@@ -5,7 +5,7 @@ import { App, normalizePath, type TFile } from 'obsidian';
 import { attachmentState, attachmentsOf, gitBlobSha, noAttachments, unusedAttachments, type AttachmentsCopied } from '../copy/attachments.ts';
 import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText } from '../remote/vault-host.ts';
-import { ensureFolder } from '../util/vault.ts';
+import { ensureFolder, needVaultPath } from '../util/vault.ts';
 import { mirrorPath } from './mirror.ts';
 
 /** `bytes` as an `ArrayBuffer` of its own, as the vault writes them. */
@@ -24,6 +24,7 @@ export async function copyAttachments(app: App, host: RemoteHost, url: string, f
 	for (const [path, blob] of attachmentsOf(notes, files)) {
 		const to = normalizePath(mirrorPath(folder, path));
 		try {
+			needVaultPath(app, to);
 			if (app.vault.getFolderByPath(to)) throw new Error(`${to} is a folder.`);
 			const file = app.vault.getFileByPath(to);
 			if (!file) {
