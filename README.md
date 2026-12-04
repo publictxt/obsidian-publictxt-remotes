@@ -18,6 +18,8 @@ records where it came from in its front matter.
   [Check](docs/features/check.md)
 - **Filter**: narrow a source's news and pages by a combination of tags, before mirroring any, or by what you've mirrored or forked.
   **Follow** tags: what's new lists the pages with them, the rest folded. [Tags](docs/features/tags.md)
+- **Preview** a page: read it rendered, before mirroring or forking it. Nothing is written.
+  [Preview](docs/features/preview.md)
 - **Mirror** a page: upstream's copy under the **community folder**, to read, search and link
   to. Updates overwrite it. [Mirror](docs/features/mirror.md)
 - **Fork** a page: your own note with `fork_*` provenance. [Fork](docs/features/fork.md)
@@ -59,7 +61,7 @@ Add `.obsidian/plugins/publictxt-remotes/` to the vault's `.gitignore` if you do
    of a git repo on your computer, or both if you have a clone of that repo.
 2. Run **Check sources** from the command palette (or the ribbon). The check view opens in the
    right sidebar.
-3. Select **Mirror** or **Fork** next to a file, or tick several and use **Mirror selected** /
+3. Select a file's name to preview it. Select **Mirror** or **Fork** next to a file, or tick several and use **Mirror selected** /
    **Fork selected**.
 4. Check again later. When a mirror or fork changed upstream, select **Update** or **Compare**.
 5. Select **Mark as seen** to start the next check from here.

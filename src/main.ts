@@ -7,7 +7,9 @@ import { errorText } from './remote/vault-host.ts';
 import { PublicTxtSettingTab } from './settings.ts';
 import { CheckView, VIEW_TYPE_CHECK } from './ui/check-view.ts';
 import { UpstreamView } from './ui/upstream-view.ts';
-import { forkActiveMirror, forkFromSource, mirrorFromSource } from './fork/command.ts';
+import { PreviewView } from './ui/preview-view.ts';
+import { VIEW_TYPE_PREVIEW } from './preview/run.ts';
+import { forkActiveMirror, forkFromSource, mirrorFromSource, previewFromSource } from './fork/command.ts';
 import { stopMirroringActive } from './mirror/run.ts';
 import { compareActiveFork, VIEW_TYPE_UPSTREAM } from './fork/compare-run.ts';
 import { convertActive, fixActive, matchActive, type LinkWork } from './links/run.ts';
@@ -38,6 +40,7 @@ export default class PublicTxtPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE_CHECK, (leaf) => new CheckView(leaf, this));
 		this.registerView(VIEW_TYPE_UPSTREAM, (leaf) => new UpstreamView(leaf, this));
+		this.registerView(VIEW_TYPE_PREVIEW, (leaf) => new PreviewView(leaf, this));
 		this.addRibbonIcon('git-compare', 'Check sources', () => void this.showAndCheck());
 		this.addCommand({ id: 'check-sources', name: 'Check sources', callback: () => void this.showAndCheck() });
 		this.addCommand({ id: 'open-check-view', name: 'Open check view', callback: () => void this.showCheckView() });
@@ -45,6 +48,7 @@ export default class PublicTxtPlugin extends Plugin {
 		this.addCommand({ id: 'stop-mirroring', name: 'Stop mirroring this note', callback: () => stopMirroringActive(this) });
 		this.addCommand({ id: 'fork-mirror', name: 'Fork this mirror', callback: () => forkActiveMirror(this) });
 		this.addCommand({ id: 'fork-file', name: 'Fork a file from a source', callback: () => forkFromSource(this) });
+		this.addCommand({ id: 'preview-file', name: 'Preview a file from a source', callback: () => previewFromSource(this) });
 		this.addCommand({ id: 'compare-fork', name: 'Compare this fork with upstream', callback: () => void compareActiveFork(this.app, this.data) });
 		this.addCommand({ id: 'convert-links', name: "Convert links in this note to the vault's link format", callback: () => void convertActive(this.app) });
 		this.addCommand({ id: 'match-links', name: 'Match links in this note', callback: () => void matchActive(this.app) });

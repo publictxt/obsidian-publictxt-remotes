@@ -1,5 +1,5 @@
 // The commands that start from a source or the active note: "Fork a file from a source",
-// "Mirror a file from a source", "Fork this mirror".
+// "Mirror a file from a source", "Preview a file from a source", "Fork this mirror".
 
 import { Notice } from 'obsidian';
 import { isCopyable, type CopySource } from '../copy/copy.ts';
@@ -8,10 +8,11 @@ import { activeMirror, mirrorFiles } from '../mirror/run.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { scanFollows } from '../sources/follows.ts';
 import type { Follow } from '../sources/follow-note.ts';
+import { openPreview } from '../preview/run.ts';
 import { PickModal } from '../ui/pick-modal.ts';
 import { startFork } from './run.ts';
 
-type Verb = 'Fork' | 'Mirror';
+type Verb = 'Fork' | 'Mirror' | 'Preview';
 
 /** Picks a source, then one of its files at head, then forks it. */
 export function forkFromSource(plugin: PublicTxtPlugin): void {
@@ -21,6 +22,11 @@ export function forkFromSource(plugin: PublicTxtPlugin): void {
 /** Picks a source, then one of its files at head, then mirrors it. */
 export function mirrorFromSource(plugin: PublicTxtPlugin): void {
 	pickSource(plugin, 'Mirror', (from, path) => void mirrorFiles(plugin, from, [path]));
+}
+
+/** Picks a source, then one of its files at head, then previews it. */
+export function previewFromSource(plugin: PublicTxtPlugin): void {
+	pickSource(plugin, 'Preview', (from, path) => void openPreview(plugin.app, plugin.data, from, path));
 }
 
 /** The "Fork this mirror" command: the active note moves into the user's notes and becomes their fork. */

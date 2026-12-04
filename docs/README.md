@@ -18,6 +18,7 @@ Features:
 | [tags.md](features/tags.md) | Tags of a source's pages: the filter, the tag index, followed tags |
 | [git.md](features/git.md) | `RemoteHost` over the git CLI: clones, commands, errors |
 | [local.md](features/local.md) | Local sources, local copies, making a repo, snapshot |
+| [preview.md](features/preview.md) | Previewing an upstream page before mirroring or forking |
 | [mirror.md](features/mirror.md) | Mirror provenance; mirror, update, stop |
 | [fork.md](features/fork.md) | Fork provenance; the fork modal |
 | [fork-update.md](features/fork-update.md) | Compare, overwrite, write alongside, keep, detach |
