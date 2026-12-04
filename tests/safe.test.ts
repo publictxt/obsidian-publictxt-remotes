@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alertOf, anyFound, defuse, defused, foundText, shownText } from '../src/preview/safe.ts';
+import { alertOf, anyFound, defuse, defused, foundText, shownText } from '../src/copy/safe.ts';
 
 const Z = '​';
 /** What is seen: the text without its zero-width spaces. */

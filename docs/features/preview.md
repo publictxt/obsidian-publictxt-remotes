@@ -82,5 +82,5 @@ fetched whole: its size isn't known before.
 
 ## Code
 
-Pure: `src/preview/preview.ts`, `safe.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
+Pure: `src/preview/preview.ts`, `src/copy/safe.ts` (shared with copying). Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
 row link in `src/ui/file-rows.ts`. Command: `src/fork/command.ts`.

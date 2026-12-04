@@ -4,7 +4,7 @@
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
-import { alertOf, defuse, defused, RENDER_LIMIT, SCAN_LIMIT, shownText, type Alert } from '../preview/safe.ts';
+import { alertOf, defuse, defused, RENDER_LIMIT, SCAN_LIMIT, shownText, type Alert } from '../copy/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
 
 /** An upstream file's text, made ready to show once per load: drawing again doesn't scan it again. */
