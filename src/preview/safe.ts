@@ -12,6 +12,9 @@ const ZWSP = '​';
 /** Text longer than this is shown as source, cut: rendering it could hang the app. */
 export const RENDER_LIMIT = 500_000;
 
+/** Only this much of a text is looked through for what isn't safe: a scan takes about 16 ms a million characters. */
+export const SCAN_LIMIT = 5_000_000;
+
 /** Tags kept as HTML: formatting that loads nothing. Their attributes are checked too. */
 const SAFE_TAGS = new Set([
 	'a', 'abbr', 'b', 'bdi', 'bdo', 'blockquote', 'br', 'caption', 'center', 'cite', 'col', 'colgroup', 'dd', 'del', 'details',
@@ -152,6 +155,25 @@ export function foundText(f: Found): string[] {
 	if (f.active.length) lines.push(`HTML that runs or embeds: ${f.active.join(', ')}.`);
 	if (f.web) lines.push(`${n(f.web, 'image or embed', 'images or embeds')} from the web.`);
 	return lines;
+}
+
+/** The alert a view shows: a title, then a sentence each. */
+export interface Alert {
+	title: string;
+	lines: string[];
+}
+
+/**
+ * The alert for a text of which the first `SCAN_LIMIT` characters were looked through: what was
+ * found, and whether `length` was more than that. Not all looked through, there is an alert even
+ * when nothing was found: the rest may hold anything. `null`: nothing to tell.
+ */
+export function alertOf(found: Found, length: number, limit = SCAN_LIMIT): Alert | null {
+	const lines = foundText(found);
+	const unchecked = length > limit;
+	if (unchecked) lines.push(`Only the first ${limit.toLocaleString('en-US')} characters were checked: the rest may hold more.`);
+	if (!lines.length) return null;
+	return { title: anyFound(found) ? 'This page holds content that runs or loads' : 'This page was not checked to the end', lines };
 }
 
 /** What of `text` is shown: whole, or cut at `limit` when longer. */

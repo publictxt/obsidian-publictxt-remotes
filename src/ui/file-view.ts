@@ -4,7 +4,7 @@
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
-import { anyFound, defuse, defused, foundText, RENDER_LIMIT, shownText } from '../preview/safe.ts';
+import { alertOf, defuse, defused, RENDER_LIMIT, SCAN_LIMIT, shownText, type Alert } from '../preview/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
 
 /** An upstream file's text, made ready to show once per load: drawing again doesn't scan it again. */
@@ -12,8 +12,8 @@ interface Page {
 	/** Its text, or the first `RENDER_LIMIT` characters. */
 	text: string;
 	cut: boolean;
-	/** What it holds that isn't safe, a sentence each (`foundText`). */
-	alerts: string[];
+	/** What it holds that isn't safe, if anything, or that it wasn't all looked through (`alertOf`). */
+	alert: Alert | null;
 	/**
 	 * Its body, front matter left out, safe to render (`defused`): made the first time it is
 	 * rendered, so a page only ever seen as source isn't rewritten. `null` when cut: never rendered.
@@ -21,12 +21,15 @@ interface Page {
 	safeBody: (() => string) | null;
 }
 
-/** `text` made ready to show. What isn't safe is looked for in all of it, front matter too: Templater runs there. */
+/**
+ * `text` made ready to show. What isn't safe is looked for from the start, front matter too
+ * (Templater runs there), up to `SCAN_LIMIT`: past that, a scan would freeze the app.
+ */
 function pageOf(text: string): Page {
 	const shown = shownText(text);
-	const { found } = defuse(text);
+	const { found } = defuse(text.slice(0, SCAN_LIMIT));
 	const safeBody = shown.cut ? null : once(() => defused(text.slice(getFrontMatterInfo(text).contentStart)));
-	return { ...shown, alerts: anyFound(found) ? foundText(found) : [], safeBody };
+	return { ...shown, alert: alertOf(found, text.length), safeBody };
 }
 
 /** `make`, run the first time it is asked for, then remembered. */
@@ -104,7 +107,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			this.info = info;
 			this.page = pageOf(this.textOf(info));
 			// Anything not safe: the source first, so what is there is seen as it is.
-			this.showSource = this.page.alerts.length > 0;
+			this.showSource = this.page.alert !== null;
 		} catch (e) {
 			if (turn !== this.loads) return;
 			this.problem = errorText(e);
@@ -138,7 +141,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		// Too long to render: its source, cut, is all there is to see.
 		if (page.cut) what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
 		else row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
-		if (page.alerts.length) alert(head, page.alerts);
+		if (page.alert) alert(head, page.alert);
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
 		if (this.showSource || page.safeBody === null) {
@@ -178,9 +181,9 @@ export abstract class FileView<S extends object, I> extends ItemView {
 }
 
 /** What a page holds that isn't safe: here, none of it runs or loads; in a note made from it, it can. */
-function alert(parent: HTMLElement, lines: readonly string[]): void {
+function alert(parent: HTMLElement, { title, lines }: Alert): void {
 	const box = parent.createDiv({ cls: 'publictxt-alert', attr: { role: 'alert' } });
-	box.createDiv({ cls: 'publictxt-alert-title', text: 'This page holds content that runs or loads' });
+	box.createDiv({ cls: 'publictxt-alert-title', text: title });
 	const list = box.createEl('ul');
 	for (const line of lines) list.createEl('li', { text: line });
 	box.createDiv({ text: 'Here none of it runs or loads, rendered or not. Mirrored or forked, it is an ordinary note, where it can.' });

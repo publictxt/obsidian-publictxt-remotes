@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anyFound, defuse, defused, foundText, shownText } from '../src/preview/safe.ts';
+import { alertOf, anyFound, defuse, defused, foundText, shownText } from '../src/preview/safe.ts';
 
 const Z = '​';
 /** What is seen: the text without its zero-width spaces. */
@@ -109,4 +109,20 @@ test('foundText: a sentence each, counted', () => {
 		'HTML that runs or embeds: script.',
 		'1 image or embed from the web.',
 	]);
+});
+
+test('alertOf: nothing found in a text looked through to the end, no alert', () => {
+	assert.equal(alertOf(found('# Plain'), 7, 10), null);
+	assert.equal(alertOf(found('# Plain'), 10, 10), null);
+});
+
+test('alertOf: what was found, under its title', () => {
+	assert.deepEqual(alertOf(found('<script></script>'), 17, 100), { title: 'This page holds content that runs or loads', lines: ['HTML that runs or embeds: script.'] });
+});
+
+test('alertOf: not looked through to the end, an alert even with nothing found', () => {
+	const unchecked = 'Only the first 10 characters were checked: the rest may hold more.';
+	assert.deepEqual(alertOf(found('# Plain'), 11, 10), { title: 'This page was not checked to the end', lines: [unchecked] });
+	assert.deepEqual(alertOf(found('<script>'), 11, 10), { title: 'This page holds content that runs or loads', lines: ['HTML that runs or embeds: script.', unchecked] });
+	assert.match(alertOf(found(''), 6_000_000)?.lines[0] ?? '', /first 5,000,000 characters/);
 });

@@ -55,8 +55,11 @@ guess there can't leave anything live.
   link's own `href` is allowed. Anything else, and comments, show as text. Autolinks stay.
 
 **Alerts.** What a page holds that runs or loads once it is a note is told in a box under the
-header (`defuse()` finds it as it defuses, over the whole text, front matter included; once per
-load). The copy to render is made the first time it is rendered: a page only seen as source
+header (`defuse()` finds it as it defuses, from the start of the text, front matter included;
+once per load). Only the first 5,000,000 characters (`SCAN_LIMIT`) are looked through: a scan
+takes about 16 ms a million characters, and git allows a page of 64 MB. Longer, the alert says
+the rest wasn't checked, and there is one even when nothing was found: **This page was not
+checked to the end**. The copy to render is made the first time it is rendered: a page only seen as source
 isn't rewritten. A sentence each:
 
 - Code blocks a plugin runs: `dataviewjs`, `datacorejs`/`jsx`/`ts`/`tsx`, `js-engine`,
