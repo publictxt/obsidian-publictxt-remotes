@@ -4,7 +4,8 @@
 // the view's. An element says what a click on it does with `data-open` (a note to open) or
 // `data-action`; the source it belongs to is the nearest `data-source` (the source's key).
 
-import { hasNews, type NewReason, type SourceCheck } from '../check/check.ts';
+import { hasNews, isUpToDate, type NewReason, type SourceCheck } from '../check/check.ts';
+import type { Change } from '../remote/host.ts';
 import type { SourceResult } from '../check/run.ts';
 import { changesIn, selectedForks, selectedPaths } from '../check/selection.ts';
 import { isLocalRepo } from '../sources/repo-url.ts';
@@ -114,17 +115,28 @@ function header(source: HTMLElement, r: SourceResult, open: boolean, offers: Hea
 	return item.children;
 }
 
-/** What a closed source still says: `New 4 · Other 3 · Mirrors 2 · Forks 1`; other changes only with followed tags. */
+/** What a closed source still says: `New 4 · Other 3 · Mirrors 2 · Forks 1`; other changes only with followed tags, and only those not up to date. */
 function summary(r: SourceResult): string {
 	if (r.check === null) return 'Error';
 	const counts: [string, number][] = [
-		['New', changesIn(r.check, 'new').length],
-		['Other', changesIn(r.check, 'other').length],
+		['New', news(r.check, 'new')],
+		['Other', news(r.check, 'other')],
 		['Mirrors', r.check.mirrors.length],
 		['Forks', r.check.forks.length],
 	];
 	const parts = counts.filter(([, n]) => n > 0).map(([label, n]) => `${label} ${n}`);
 	return parts.join(' · ') || 'Nothing new';
+}
+
+/** ", 2 up to date" when some of `changes` are dealt with (`isUpToDate`), else nothing. */
+function upToDateText(c: SourceCheck, changes: readonly Change[]): string {
+	const n = changes.filter((ch) => isUpToDate(c, ch)).length;
+	return n ? `, ${n} up to date` : '';
+}
+
+/** How many changes in `list` aren't dealt with yet: a closed source counts only those. */
+function news(c: SourceCheck, list: 'new' | 'other'): number {
+	return changesIn(c, list).filter((ch) => !isUpToDate(c, ch)).length;
 }
 
 /** `n`, or "n of total" once the filter has an answer (`found`). */
@@ -140,7 +152,7 @@ function changes(el: HTMLElement, d: Drawing, all: SourceCheck, found: boolean):
 	const { c } = d;
 	if (!all.changes.length) return;
 	const [n, total] = [changesIn(c, 'new').length, changesIn(all, 'new').length];
-	el.createEl('h5', { text: `What's new (${counted(n, total, found)})` });
+	el.createEl('h5', { text: `What's new (${counted(n, total, found)}${upToDateText(c, changesIn(c, 'new'))})` });
 	if (d.reason) el.createEl('p', { cls: 'publictxt-quiet', text: d.reason });
 	if (!total) el.createEl('p', { cls: 'publictxt-quiet', text: 'Nothing new with your followed tags.' });
 	else if (found && !n) el.createEl('p', { cls: 'publictxt-quiet', text: 'No pages match.' });
@@ -154,7 +166,8 @@ function otherChanges(el: HTMLElement, d: Drawing, all: SourceCheck, found: bool
 	if (!total) return;
 	const item = treeItem(el, d.ui.others);
 	setAction(item.self, 'toggle-others');
-	item.inner.setText(`Other changes (${counted(changesIn(d.c, 'other').length, total, found)})`);
+	const shown = changesIn(d.c, 'other');
+	item.inner.setText(`Other changes (${counted(shown.length, total, found)}${upToDateText(d.c, shown)})`);
 	if (item.children) folderRows(item.children, listed(d.c, 'other').tree, d, 'other');
 }
 

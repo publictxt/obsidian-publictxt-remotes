@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acknowledged, checkSource, checked, checkedAll, hasNews, inInclude, isSettled, latestFirst, withMirrors } from '../src/check/check.ts';
+import { acknowledged, checkSource, checked, checkedAll, hasNews, inInclude, isSettled, isUpToDate, latestFirst, withMirrors } from '../src/check/check.ts';
 import type { Fork, Mirror } from '../src/sources/fork-meta.ts';
 import type { Change, Head, RemoteHost } from '../src/remote/host.ts';
 import type { Source, SourceState } from '../src/sources/schema.ts';
@@ -102,6 +102,32 @@ test('withMirrors: a check in line with what was done to its mirrors, itself unc
 	assert.deepEqual(dropped.mirrors.map((m) => m.path), ['a.md']);
 	assert.deepEqual([...dropped.mirrored], [['a.md', 'm/a.md'], ['c.md', 'm/c.md']]);
 	assert.deepEqual([c.mirrors.length, c.mirrored.size], [2, 2]);
+});
+
+test('withMirrors: files just forked are forked, and off the forks changed upstream', async () => {
+	const fork = (path: string, fp: string): Fork => ({ path, meta: { remote: null, repo: URL_, path: fp, blob: sha('0'), branch: null, commit: null, date: null, seen: null } });
+	const c = await checkSource(fakeHost({ 'a.md': sha('1'), 'b.md': sha('2') }), source(), state({ seenCommit: HEAD.commit }), [fork('f/a.md', 'a.md')]);
+	const next = withMirrors(c, { forked: ['a.md', 'b.md'] });
+	assert.deepEqual([...next.forked].sort(), ['a.md', 'b.md']);
+	assert.deepEqual(next.forks, []);
+	assert.deepEqual([c.forked.size, c.forks.length], [1, 1]);
+});
+
+test('isUpToDate: a change still upstream, with copies, none behind head', async () => {
+	const changes: Change[] = ['mirrored.md', 'stale.md', 'forked.md', 'unsettled.md', 'none.md', 'both.md'].map((path) => ({ path, status: 'modified', from: null }));
+	changes.push({ path: 'gone.md', status: 'removed', from: null });
+	const files = { 'mirrored.md': sha('1'), 'stale.md': sha('2'), 'forked.md': sha('3'), 'unsettled.md': sha('4'), 'none.md': sha('5'), 'both.md': sha('6') };
+	const mirror = (mp: string, blob: string): Mirror => ({ path: `m/${mp}`, meta: { remote: 'a-b', repo: null, path: mp, blob, branch: null, commit: null, date: null } });
+	const fork = (fp: string, blob: string): Fork => ({ path: `f/${fp}`, meta: { remote: null, repo: URL_, path: fp, blob, branch: null, commit: null, date: null, seen: null } });
+	const forks = [fork('forked.md', sha('3')), fork('unsettled.md', sha('0')), fork('both.md', sha('0')), fork('gone.md', sha('0'))];
+	const mirrors = [mirror('mirrored.md', sha('1')), mirror('stale.md', sha('0')), mirror('both.md', sha('6'))];
+	const c = await checkSource(fakeHost(files, changes), source(), state(), forks, mirrors);
+	const up = c.changes.filter((ch) => isUpToDate(c, ch)).map((ch) => ch.path);
+	// both.md: its mirror is at head, its fork isn't settled. gone.md: removed is never up to date.
+	assert.deepEqual(up, ['mirrored.md', 'forked.md']);
+	// Updating the stale mirror, or forking, makes it up to date at once.
+	const after = withMirrors(c, { settled: ['stale.md'], forked: ['none.md'] });
+	assert.deepEqual(after.changes.filter((ch) => isUpToDate(after, ch)).map((ch) => ch.path), ['mirrored.md', 'stale.md', 'forked.md', 'none.md']);
 });
 
 test('forks: this source only; modified and removed; unchanged left out', async () => {

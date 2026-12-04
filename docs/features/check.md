@@ -17,6 +17,12 @@ Per source, against the tracked branch's head:
 **Mark as seen** moves `seenCommit` to head. Mirrors and forks are dealt with per file, since
 their state is their front matter. A check writes nothing into notes.
 
+A change is **up to date** (`isUpToDate()`) when the file is still upstream, you have a copy of
+it, and none is behind head: no stale mirror, no unsettled fork. It stays in **What's new**,
+faded and marked "up to date", until **Mark as seen**: updating a mirror, perhaps with **Update
+mirrors**, is not reading the change. Nothing is stored for it; mirroring, updating, forking or
+**Keep mine** from the view marks it at once.
+
 Details: a rename is in `include` if either path is. A mirror is listed whatever `include` says,
 until updated, forked or removed. Forks compare with the tracked branch whatever their
 `fork_branch`. Copies are listed latest first: newest `fork_date`, undated last, ties by path.
@@ -76,6 +82,7 @@ that previews the file ([preview.md](preview.md)), and:
 | Mirrored | "mirrored" (opens it), **Stop**, **Fork** (moves the mirror) |
 | Forked, unsettled | Also **Compare** |
 | Forked, settled | Also "forked" |
+| Up to date | Faded, "up to date" after the name; the rest as above. The list's heading counts them: "What's new (5, 2 up to date)". A closed source's **New** and **Other** leave them out. |
 
 ## Filter
 

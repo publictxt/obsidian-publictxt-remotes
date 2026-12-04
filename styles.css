@@ -115,6 +115,11 @@
 	font-size: var(--font-ui-smaller);
 }
 
+/* A change already dealt with (a copy at head): still listed until marked as seen, faded. */
+.publictxt-check .tree-item-self.publictxt-up-to-date {
+	opacity: 0.6;
+}
+
 .publictxt-check .publictxt-copy {
 	padding-left: var(--size-4-6);
 }
