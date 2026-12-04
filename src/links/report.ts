@@ -1,4 +1,4 @@
-// Fixing the links of every fork (docs/features/links.md#every-fork): what came of each, and the
+// Fixing the links of every fork or mirror (docs/features/links.md#every-fork-or-mirror): what came of each, and the
 // report of it all. Pure: the vault side is all-run.ts.
 
 /** What came of fixing one note's links. */
@@ -26,8 +26,11 @@ function plural(n: number, word: string): string {
 	return n === 1 ? word : `${word}s`;
 }
 
-/** The report of `results`, one per fork. */
-export function linkReport(results: readonly NoteLinks[]): LinkReport {
+/** What the notes are: `fork` or `mirror`. */
+export type CopyKind = 'fork' | 'mirror';
+
+/** The report of `results`, one per note of `kind`. */
+export function linkReport(results: readonly NoteLinks[], kind: CopyKind): LinkReport {
 	const done = results.filter((r) => r.error === null);
 	const sum = (f: (r: NoteLinks) => number) => done.reduce((n, r) => n + f(r), 0);
 	const changed = sum((r) => r.changed);
@@ -37,10 +40,10 @@ export function linkReport(results: readonly NoteLinks[]): LinkReport {
 	const failed = results.length - done.length;
 
 	const parts: string[] = [];
-	if (changed === 0) parts.push(`No links to fix in ${results.length} ${plural(results.length, 'fork')}.`);
-	else parts.push(`Fixed ${changed} ${plural(changed, 'link')} in ${touched} of ${results.length} ${plural(results.length, 'fork')}${matched ? `, ${matched} by matching` : ''}.`);
+	if (changed === 0) parts.push(`No links to fix in ${results.length} ${plural(results.length, kind)}.`);
+	else parts.push(`Fixed ${changed} ${plural(changed, 'link')} in ${touched} of ${results.length} ${plural(results.length, kind)}${matched ? `, ${matched} by matching` : ''}.`);
 	if (left) parts.push(`${left} broken ${plural(left, 'link')} ${left === 1 ? 'has no note of its name' : 'have no note of their name'}.`);
-	if (failed) parts.push(`${failed} ${plural(failed, 'fork')} left as ${failed === 1 ? 'it was' : 'they were'}.`);
+	if (failed) parts.push(`${failed} ${plural(failed, kind)} left as ${failed === 1 ? 'it was' : 'they were'}.`);
 
 	const notes = results.filter((r) => r.error !== null || r.changed > 0 || r.left.length > 0);
 	notes.sort((a, b) => a.path.localeCompare(b.path));

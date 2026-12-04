@@ -1,43 +1,48 @@
-// Fixing the links of every fork (docs/features/links.md#every-fork): asked first, then each fork in
-// turn, then a report.
+// Fixing the links of every fork or mirror (docs/features/links.md#every-fork-or-mirror): asked
+// first, then each note in turn, then a report.
 
 import { Notice, type App } from 'obsidian';
 import { errorText } from '../remote/vault-host.ts';
-import { scanForks } from '../sources/forks.ts';
+import { scanForks, scanMirrors } from '../sources/forks.ts';
 import { ConfirmModal } from '../ui/confirm-modal.ts';
 import { LinkReportModal } from '../ui/link-report-modal.ts';
-import { linkReport, type NoteLinks } from './report.ts';
+import { linkReport, type CopyKind, type NoteLinks } from './report.ts';
 import { workOn } from './run.ts';
 
-/** The "Fix links in all forks" command. */
-export function fixAllForks(app: App): void {
-	const paths = scanForks(app).map((f) => f.path);
+/** What a mirror's fixed links come to: written back at its next update. */
+const MIRROR_NOTE = ' A mirror is upstream’s copy: its next update writes its links back as upstream wrote them.';
+
+/** The "Fix links in all forks" and "Fix links in all mirrors" commands. */
+export function fixAllCopies(app: App, kind: CopyKind): void {
+	const paths = (kind === 'fork' ? scanForks(app) : scanMirrors(app)).map((f) => f.path);
+	const many = `${kind}s`;
 	if (paths.length === 0) {
-		new Notice('No forks in the vault.');
+		new Notice(`No ${many} in the vault.`);
 		return;
 	}
 	const n = paths.length;
 	const message =
-		`Fix the links of ${n} ${n === 1 ? 'fork' : 'forks'}? Broken links are pointed at the note of their name, ` +
-		'and the rest written as the vault writes links. Each fork that changes is written once, and a report says what was done.';
-	new ConfirmModal(app, 'Fix links in all forks?', message, 'Fix links', () => fixAll(app, paths)).open();
+		`Fix the links of ${n} ${n === 1 ? kind : many}? Broken links are pointed at the note of their name, ` +
+		`and the rest written as the vault writes links. Each ${kind} that changes is written once, and a report says what was done.` +
+		(kind === 'mirror' ? MIRROR_NOTE : '');
+	new ConfirmModal(app, `Fix links in all ${many}?`, message, 'Fix links', () => fixAll(app, paths, kind)).open();
 }
 
-async function fixAll(app: App, paths: readonly string[]): Promise<void> {
+async function fixAll(app: App, paths: readonly string[], kind: CopyKind): Promise<void> {
 	const progress = new Notice('Fixing links…', 0);
 	const results: NoteLinks[] = [];
 	try {
 		for (const [i, path] of paths.entries()) {
-			progress.setMessage(`Fixing links in fork ${i + 1} of ${paths.length}…`);
+			progress.setMessage(`Fixing links in ${kind} ${i + 1} of ${paths.length}…`);
 			results.push(await fixOne(app, path));
 		}
 	} finally {
 		progress.hide();
 	}
-	new LinkReportModal(app, linkReport(results)).open();
+	new LinkReportModal(app, linkReport(results, kind), kind === 'fork' ? 'Fork links' : 'Mirror links').open();
 }
 
-/** Fixes the links of the fork at `path`. Never throws: what went wrong is in the result. */
+/** Fixes the links of the note at `path`. Never throws: what went wrong is in the result. */
 async function fixOne(app: App, path: string): Promise<NoteLinks> {
 	const file = app.vault.getFileByPath(path);
 	if (!file) return { path, changed: 0, matched: 0, left: [], error: 'It is gone.' };

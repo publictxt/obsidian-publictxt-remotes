@@ -1,4 +1,4 @@
-// The report of fixing the links of every fork (docs/features/links.md#every-fork).
+// The report of fixing the links of every fork or mirror (docs/features/links.md#every-fork-or-mirror).
 
 import { App, Modal, Setting } from 'obsidian';
 import { noteLine, type LinkReport } from '../links/report.ts';
@@ -6,9 +6,9 @@ import { noteLine, type LinkReport } from '../links/report.ts';
 export class LinkReportModal extends Modal {
 	private readonly report: LinkReport;
 
-	constructor(app: App, report: LinkReport) {
+	constructor(app: App, report: LinkReport, title: string) {
 		super(app);
-		this.setTitle('Fork links');
+		this.setTitle(title);
 		this.report = report;
 	}
 
