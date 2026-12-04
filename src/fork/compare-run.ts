@@ -18,8 +18,12 @@ export function leafShowing(app: App, path: string): WorkspaceLeaf | null {
 	return app.workspace.getLeavesOfType('markdown').find((l) => l.getViewState().state?.file === path) ?? null;
 }
 
-/** Shows the note of `c` and, in a pane to its right, the upstream file. One Upstream pane is reused. */
-export async function openCompare(app: App, c: Compare): Promise<void> {
+/**
+ * Shows the note of `c` and, in a pane to its right, the upstream file. One Upstream pane is reused.
+ * `from`: the pane already showing that upstream file (a preview); it becomes the Upstream pane,
+ * and the note, unless open already, opens in a new pane beside it, so the page stays where it was.
+ */
+export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): Promise<void> {
 	const { workspace } = app;
 	const file = app.vault.getFileByPath(c.note);
 	if (!file) {
@@ -28,10 +32,14 @@ export async function openCompare(app: App, c: Compare): Promise<void> {
 	}
 	let left = leafShowing(app, c.note);
 	if (!left) {
-		left = workspace.getLeaf(false);
+		left = from ? workspace.createLeafBySplit(from, 'vertical', true) : workspace.getLeaf(false);
 		await left.openFile(file);
 	}
-	const right = workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? workspace.createLeafBySplit(left, 'vertical');
+	if (from) {
+		// One Upstream pane: the preview's takes over from any other.
+		for (const other of workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)) if (other !== from) other.detach();
+	}
+	const right = from ?? workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? workspace.createLeafBySplit(left, 'vertical');
 	await right.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
 	await workspace.revealLeaf(right);
 }

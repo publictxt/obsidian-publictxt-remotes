@@ -69,9 +69,9 @@ export class PreviewView extends FileView<Preview, PreviewInfo> {
 		else if (action === 'update' && mirror) void this.run(() => updateMirror(this.plugin, info.follow, headOf(p), { path: p.path, status: 'modified', blob: p.blob, notes: [mirror] }, true));
 		// The fork modal decides: the pane closes once a fork is written, not when it is cancelled.
 		else if (action === 'fork') void startFork(this.plugin, info.from, [p.path], { done: () => this.leaf.detach(), checked: true });
-		// The compare shows this same version, beside the note. Not `run`: the note may open in this pane.
-		else if (action === 'compare' && latest) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: latest.path });
-		else if (action === 'compare-mirror' && mirror) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: mirror.path });
+		// The compare shows this same version: this pane becomes it, the copy opens beside it.
+		else if (action === 'compare' && latest) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: latest.path }, this.leaf);
+		else if (action === 'compare-mirror' && mirror) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: mirror.path }, this.leaf);
 	}
 }
 

@@ -32,8 +32,9 @@ metadata cache. Then:
 - **Fork**: the fork modal ([fork.md](fork.md)). A mirrored file's mirror moves, as in the check
   view.
 - **Compare**, when the latest fork isn't settled for this version: the compare
-  ([fork-update.md](fork-update.md#compare)) of this version with it. The note opens in the most
-  recent pane, which may be this one.
+  ([fork-update.md](fork-update.md#compare)) of this version with it. This pane becomes the
+  Upstream view, the one there is, and the copy opens in a new pane to its left (or stays where
+  it is open already): the page doesn't move.
 - **Compare mirror**, when it is mirrored at another version: the same, with the mirror; then the
   fork's is **Compare fork**.
 
