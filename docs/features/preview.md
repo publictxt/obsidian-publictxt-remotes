@@ -33,8 +33,8 @@ metadata cache. Then:
   view.
 - **Compare**, when the latest fork isn't settled for this version: the compare
   ([fork-update.md](fork-update.md#compare)) of this version with it. This pane becomes the
-  Upstream view, the one there is, and the copy opens in a new pane to its left (or stays where
-  it is open already): the page doesn't move.
+  Upstream view, the one there is, and the copy opens in a new pane to its left: the page doesn't
+  move. A copy open in another tab group stays there; a tab of it beside the preview moves.
 - **Compare mirror**, when it is mirrored at another version: the same, with the mirror; then the
   fork's is **Compare fork**.
 

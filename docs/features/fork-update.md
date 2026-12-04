@@ -9,7 +9,8 @@ off. No merge.
 the mirror with **Compare mirror**, at the preview's head) or **Compare this fork with
 upstream** (active note; reads head itself; "Nothing new upstream." only when `fork_blob` is
 head's blob, so a version merely seen is still compared). Opens the note with the **Upstream**
-view (`publictxt-upstream`) to its right, read-only; one Upstream pane is reused.
+view (`publictxt-upstream`) to its right, read-only; one Upstream pane is reused. Side by side,
+never two tabs of one group: an Upstream pane among the note's tabs moves to its right.
 
 The view's header: source, branch, the note, then
 

@@ -19,9 +19,9 @@ export function leafShowing(app: App, path: string): WorkspaceLeaf | null {
 }
 
 /**
- * Shows the note of `c` and, in a pane to its right, the upstream file. One Upstream pane is reused.
- * `from`: the pane already showing that upstream file (a preview); it becomes the Upstream pane,
- * and the note, unless open already, opens in a new pane beside it, so the page stays where it was.
+ * Shows the note of `c` and, in a pane to its right, the upstream file: side by side, never two
+ * tabs of one group. One Upstream pane is reused. `from`: the pane already showing that upstream
+ * file (a preview); it becomes the Upstream pane, so the page stays where it was.
  */
 export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): Promise<void> {
 	const { workspace } = app;
@@ -30,18 +30,36 @@ export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): P
 		new Notice(`${c.note} is gone.`);
 		return;
 	}
-	let left = leafShowing(app, c.note);
-	if (!left) {
-		left = from ? workspace.createLeafBySplit(from, 'vertical', true) : workspace.getLeaf(false);
-		await left.openFile(file);
-	}
 	if (from) {
 		// One Upstream pane: the preview's takes over from any other.
 		for (const other of workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)) if (other !== from) other.detach();
+		const open = leafShowing(app, c.note);
+		// Open in another group already: it stays there. Else it opens in a new pane to the left,
+		// and a tab of it beside the preview's goes: it moved.
+		if (!open || open.parent === from.parent) {
+			await workspace.createLeafBySplit(from, 'vertical', true).openFile(file);
+			open?.detach();
+		}
+		await showUpstream(app, from, c);
+		return;
 	}
-	const right = from ?? workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? workspace.createLeafBySplit(left, 'vertical');
-	await right.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
-	await workspace.revealLeaf(right);
+	let left = leafShowing(app, c.note);
+	if (!left) {
+		left = workspace.getLeaf(false);
+		await left.openFile(file);
+	}
+	let right = workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? null;
+	// A tab beside the note's would hide one of them: the pane moves to the note's right.
+	if (right && right.parent === left.parent) {
+		right.detach();
+		right = null;
+	}
+	await showUpstream(app, right ?? workspace.createLeafBySplit(left, 'vertical'), c);
+}
+
+async function showUpstream(app: App, leaf: WorkspaceLeaf, c: Compare): Promise<void> {
+	await leaf.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
+	await app.workspace.revealLeaf(leaf);
 }
 
 /** Compares a changed upstream file, as a check at `head` found it, with its latest copy. */
