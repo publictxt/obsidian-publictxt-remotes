@@ -35,5 +35,5 @@ went) or a fork is written; cancelling the fork modal leaves it open.
 
 ## Code
 
-Pure: `src/preview/preview.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts`, the
+Pure: `src/preview/preview.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
 row link in `src/ui/file-rows.ts`. Command: `src/fork/command.ts`.

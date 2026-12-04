@@ -1,0 +1,141 @@
+// What the Upstream and Preview views share: an upstream file, read-only, read when the view's
+// state is set, drawn rendered or as source under a header of actions. Each view says what it
+// shows, how to read it, and what its actions do.
+
+import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
+import type PublicTxtPlugin from '../main.ts';
+import { errorText } from '../remote/vault-host.ts';
+
+/** `S`: what is shown, the view's saved state. `I`: what was read for it. */
+export abstract class FileView<S extends object, I> extends ItemView {
+	protected readonly plugin: PublicTxtPlugin;
+	/** What is shown: the view's state, so it comes back after a restart. */
+	protected shown: S | null = null;
+	protected info: I | null = null;
+	private problem: string | null = null;
+	private showSource = false;
+	/** An action is writing. */
+	private busy = false;
+	/** Counts loads, so a slow one that was overtaken draws nothing. */
+	private loads = 0;
+	/** Owns the rendered Markdown, to unload it when drawing again. */
+	private rendered: Component | null = null;
+
+	constructor(leaf: WorkspaceLeaf, plugin: PublicTxtPlugin) {
+		super(leaf);
+		this.plugin = plugin;
+	}
+
+	/** The state as this view's, or `null` if it isn't one. */
+	protected abstract parse(state: unknown): S | null;
+	/** Reads what `s` shows. Throws, in words for the user. */
+	protected abstract readInfo(s: S): Promise<I>;
+	/** The upstream file's text. */
+	protected abstract textOf(info: I): string;
+	/** The note its links are resolved from. */
+	protected abstract linksFrom(s: S, info: I): string;
+	/** Fills the header: what is shown into `what`, its action buttons (`data-action`) into `row`. */
+	protected abstract describe(what: HTMLElement, row: HTMLElement, s: S, info: I): void;
+	/** Runs one of the header's actions. */
+	protected abstract act(action: string, s: S, info: I): void;
+	/** What the view says with nothing to show. */
+	protected abstract readonly nothing: string;
+
+	async onOpen(): Promise<void> {
+		this.contentEl.addClass('publictxt-upstream');
+		this.registerDomEvent(this.contentEl, 'click', (e) => this.onClick(e));
+		this.render();
+	}
+
+	getState(): Record<string, unknown> {
+		return this.shown ? { ...(this.shown as Record<string, unknown>) } : {};
+	}
+
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		this.shown = this.parse(state);
+		this.showSource = false;
+		await super.setState(state, result);
+		// Not awaited: git may be slow. As Obsidian starts, wait for the vault to be there.
+		this.app.workspace.onLayoutReady(() => void this.read());
+	}
+
+	/** Reads what the view shows, and draws it. Not `load`: that is a view's own. */
+	private async read(): Promise<void> {
+		const s = this.shown;
+		const turn = ++this.loads;
+		this.info = null;
+		this.problem = null;
+		this.render();
+		if (!s) return;
+		try {
+			const info = await this.readInfo(s);
+			if (turn !== this.loads) return;
+			this.info = info;
+		} catch (e) {
+			if (turn !== this.loads) return;
+			this.problem = errorText(e);
+		}
+		this.render();
+	}
+
+	/** Draws the view again. A view that keeps elements of the last drawing drops them first. */
+	protected render(): void {
+		const el = this.contentEl;
+		el.empty();
+		if (this.rendered) this.removeChild(this.rendered);
+		this.rendered = null;
+		const { shown: s, info } = this;
+		if (!s) {
+			el.createEl('p', { cls: 'publictxt-quiet', text: this.nothing });
+			return;
+		}
+		if (this.problem !== null) {
+			el.createEl('p', { cls: 'publictxt-error', text: this.problem });
+			return;
+		}
+		if (!info) {
+			el.createEl('p', { cls: 'publictxt-quiet', text: 'Loading…' });
+			return;
+		}
+		const head = el.createDiv({ cls: 'publictxt-upstream-head' });
+		const what = head.createEl('p');
+		const row = head.createDiv({ cls: 'publictxt-actions' });
+		this.describe(what, row, s, info);
+		row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
+
+		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
+		const text = this.textOf(info);
+		if (this.showSource) {
+			body.createEl('pre', { cls: 'publictxt-source', text });
+			return;
+		}
+		body.addClass('markdown-rendered');
+		this.rendered = this.addChild(new Component());
+		void MarkdownRenderer.render(this.app, text.slice(getFrontMatterInfo(text).contentStart), body, this.linksFrom(s, info), this.rendered);
+	}
+
+	private onClick(e: MouseEvent): void {
+		const target = e.target instanceof Element ? e.target : null;
+		const action = target?.closest<HTMLElement>('[data-action]')?.dataset.action;
+		const { shown: s, info } = this;
+		if (!action || !s || !info || this.busy) return;
+		if (action === 'source') {
+			this.showSource = !this.showSource;
+			this.render();
+		} else this.act(action, s, info);
+	}
+
+	/** Runs an action. Done, the view has served and its pane closes; failed, it stays and says why. */
+	protected async run(job: () => Promise<void>): Promise<void> {
+		if (this.busy) return;
+		this.busy = true;
+		try {
+			await job();
+			this.leaf.detach();
+		} catch (e) {
+			new Notice(errorText(e));
+		} finally {
+			this.busy = false;
+		}
+	}
+}

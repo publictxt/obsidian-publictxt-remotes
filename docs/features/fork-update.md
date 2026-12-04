@@ -68,4 +68,4 @@ left and what failed (sticky if any). The updated notes' links are converted.
 ## Code
 
 Pure: `src/fork/update.ts`, `src/copy/edited.ts`; `isSettled()`, `latestFirst()` in `src/check/check.ts`; `selectedForks()` in `src/check/selection.ts`. Vault:
-`src/fork/update-run.ts`, `compare-run.ts`. UI: `src/ui/upstream-view.ts`.
+`src/fork/update-run.ts`, `compare-run.ts`. UI: `src/ui/upstream-view.ts` on `src/ui/file-view.ts` (shared with the Preview view).

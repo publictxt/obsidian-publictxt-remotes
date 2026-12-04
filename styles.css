@@ -125,7 +125,16 @@
 	color: var(--text-muted);
 }
 
-.publictxt-upstream .publictxt-upstream-body pre {
+/* As the note beside it reads, not the interface's smaller size: the two are compared. */
+.publictxt-upstream .publictxt-upstream-body {
+	font-family: var(--font-text);
+	font-size: var(--font-text-size);
+	line-height: var(--line-height-normal);
+}
+
+/* Source as the editor shows it; code blocks in the rendered text keep their own font. */
+.publictxt-upstream .publictxt-upstream-body pre.publictxt-source {
+	font: inherit;
 	white-space: pre-wrap;
 	user-select: text;
 }
