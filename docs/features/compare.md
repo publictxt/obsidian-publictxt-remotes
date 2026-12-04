@@ -8,9 +8,10 @@ changed, whether the copy is edited, and what to do about it.
 **Compare** (check view: the latest copy, at the check's head; Preview view: the latest copy, or
 the mirror with **Compare mirror**, at the preview's head) or **Compare this fork with
 upstream** (active note; reads head itself; "Nothing new upstream." only when `fork_blob` is
-head's blob, so a version merely seen is still compared). Opens the note with the **Upstream**
-view (`publictxt-upstream`) to its right, read-only; one Upstream pane is reused. Side by side,
-never two tabs of one group: an Upstream pane among the note's tabs moves to its right.
+head's blob, so a version merely seen is still compared). One layout, whichever way in: the note
+where it is open, or in the current pane, and the **Upstream** view (`publictxt-upstream`),
+read-only, in a group to its right; one Upstream pane is reused. Side by side, never two tabs of
+one group: an Upstream pane among the note's tabs moves to its right.
 
 The view's header: source, branch, the note, then
 

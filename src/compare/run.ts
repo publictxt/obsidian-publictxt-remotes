@@ -22,28 +22,14 @@ export function leafShowing(app: App, path: string): WorkspaceLeaf | null {
 }
 
 /**
- * Shows the note of `c` and, in a pane to its right, the upstream file: side by side, never two
- * tabs of one group. One Upstream pane is reused. `from`: the pane already showing that upstream
- * file (a preview); it becomes the Upstream pane, so the page stays where it was.
+ * Shows the note of `c` where it is open, or in the current pane, and the Upstream view in a group
+ * to its right: side by side, never two tabs of one group. One Upstream pane is reused.
  */
-export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): Promise<void> {
+export async function openCompare(app: App, c: Compare): Promise<void> {
 	const { workspace } = app;
 	const file = app.vault.getFileByPath(c.note);
 	if (!file) {
 		new Notice(`${c.note} is gone.`);
-		return;
-	}
-	if (from) {
-		// One Upstream pane: the preview's takes over from any other.
-		for (const other of workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)) if (other !== from) other.detach();
-		const open = leafShowing(app, c.note);
-		// Open in another group already: it stays there. Else it opens in a new pane to the left,
-		// and a tab of it beside the preview's goes: it moved.
-		if (!open || open.parent === from.parent) {
-			await workspace.createLeafBySplit(from, 'vertical', true).openFile(file);
-			open?.detach();
-		}
-		await showUpstream(app, from, c);
 		return;
 	}
 	let left = leafShowing(app, c.note);
@@ -52,17 +38,14 @@ export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): P
 		await left.openFile(file);
 	}
 	let right = workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? null;
-	// A tab beside the note's would hide one of them: the pane moves to the note's right.
-	if (right && right.parent === left.parent) {
+	// Never two tabs of one group: an Upstream pane beside the note's tabs moves to its right.
+	if (right?.parent === left.parent) {
 		right.detach();
 		right = null;
 	}
-	await showUpstream(app, right ?? workspace.createLeafBySplit(left, 'vertical'), c);
-}
-
-async function showUpstream(app: App, leaf: WorkspaceLeaf, c: Compare): Promise<void> {
-	await leaf.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
-	await app.workspace.revealLeaf(leaf);
+	right ??= workspace.createLeafBySplit(left, 'vertical');
+	await right.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
+	await workspace.revealLeaf(right);
 }
 
 /** What the Upstream view shows for a compare. */
