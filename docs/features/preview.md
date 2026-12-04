@@ -54,6 +54,24 @@ guess there can't leave anything live.
   attributes fetch nothing (`//`, `url(`, `@import`, `src=`, …), name no `language-` class and set no `on…` handler. A
   link's own `href` is allowed. Anything else, and comments, show as text. Autolinks stay.
 
+**Alerts.** What a page holds that runs or loads once it is a note is told in a box under the
+header (`defuse()` finds it as it defuses, over the whole text, front matter included; once per
+load). A sentence each:
+
+- Code blocks a plugin runs: `dataviewjs`, `datacorejs`/`jsx`/`ts`/`tsx`, `js-engine`,
+  `meta-bind-js-view`, `run-*` (Execute Code), counted by language. Not `js` or `dataview`: shown
+  or queried, not run as code, and on every technical page.
+- Inline JavaScript, `` `$= …` ``. Not `` `= …` ``: a query.
+- Templater commands, `<% %>`: shown as text here, but Templater can run them when a note is made
+  from the page.
+- HTML that runs, embeds or submits (`script`, `iframe`, `form`, `style`, …) and event handlers.
+- Images and HTML that would load from the web. A reference image counts when its definition is
+  to the web.
+
+Then: here none of it runs or loads, rendered or not; mirrored or forked, it is an ordinary note,
+where it can. With an alert, the view opens on the source, so what is there is seen as it is;
+**Show rendered** renders it defused. Without, it opens rendered.
+
 Source view shows the text as is: it is never parsed. Over 500,000 characters (`RENDER_LIMIT`),
 nothing is rendered: the source shows, cut there, and the header says so. The blob is still
 fetched whole: its size isn't known before.

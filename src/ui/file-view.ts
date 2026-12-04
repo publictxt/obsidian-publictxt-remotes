@@ -4,8 +4,27 @@
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
-import { defused, RENDER_LIMIT, shownText } from '../preview/safe.ts';
+import { anyFound, defuse, foundText, RENDER_LIMIT, shownText } from '../preview/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
+
+/** An upstream file's text, made ready to show once per load: drawing again doesn't scan it again. */
+interface Page {
+	/** Its text, or the first `RENDER_LIMIT` characters. */
+	text: string;
+	cut: boolean;
+	/** What it holds that isn't safe, a sentence each (`foundText`). */
+	alerts: string[];
+	/** Its body, front matter left out, safe to render (`defuse`); `null` when cut, as it isn't rendered. */
+	safe: string | null;
+}
+
+/** `text` made ready to show. What isn't safe is looked for in all of it, front matter too: Templater runs there. */
+function pageOf(text: string): Page {
+	const shown = shownText(text);
+	const { found } = defuse(text);
+	const safe = shown.cut ? null : defuse(text.slice(getFrontMatterInfo(text).contentStart)).text;
+	return { ...shown, alerts: anyFound(found) ? foundText(found) : [], safe };
+}
 
 /** `S`: what is shown, the view's saved state. `I`: what was read for it. */
 export abstract class FileView<S extends object, I> extends ItemView {
@@ -13,6 +32,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 	/** What is shown: the view's state, so it comes back after a restart. */
 	protected shown: S | null = null;
 	protected info: I | null = null;
+	private page: Page | null = null;
 	private problem: string | null = null;
 	private showSource = false;
 	/** An action is writing. */
@@ -65,6 +85,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		const s = this.shown;
 		const turn = ++this.loads;
 		this.info = null;
+		this.page = null;
 		this.problem = null;
 		this.render();
 		if (!s) return;
@@ -72,6 +93,9 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			const info = await this.readInfo(s);
 			if (turn !== this.loads) return;
 			this.info = info;
+			this.page = pageOf(this.textOf(info));
+			// Anything not safe: the source first, so what is there is seen as it is.
+			this.showSource = this.page.alerts.length > 0;
 		} catch (e) {
 			if (turn !== this.loads) return;
 			this.problem = errorText(e);
@@ -85,7 +109,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		el.empty();
 		if (this.rendered) this.removeChild(this.rendered);
 		this.rendered = null;
-		const { shown: s, info } = this;
+		const { shown: s, info, page } = this;
 		if (!s) {
 			el.createEl('p', { cls: 'publictxt-quiet', text: this.nothing });
 			return;
@@ -94,30 +118,28 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			el.createEl('p', { cls: 'publictxt-error', text: this.problem });
 			return;
 		}
-		if (!info) {
+		if (!info || !page) {
 			el.createEl('p', { cls: 'publictxt-quiet', text: 'Loading…' });
 			return;
 		}
-		const shown = shownText(this.textOf(info));
 		const head = el.createDiv({ cls: 'publictxt-upstream-head' });
 		const what = head.createEl('p');
 		const row = head.createDiv({ cls: 'publictxt-actions' });
 		this.describe(what, row, s, info);
 		// Too long to render: its source, cut, is all there is to see.
-		if (shown.cut) what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
+		if (page.cut) what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
 		else row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
+		if (page.alerts.length) alert(head, page.alerts);
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
-		const { text } = shown;
-		if (this.showSource || shown.cut) {
-			body.createEl('pre', { cls: 'publictxt-source', text });
+		if (this.showSource || page.safe === null) {
+			body.createEl('pre', { cls: 'publictxt-source', text: page.text });
 			return;
 		}
 		body.addClass('markdown-rendered');
 		this.rendered = this.addChild(new Component());
 		// Not trusted yet: no plugin runs code from it, and nothing loads from the web.
-		const markdown = defused(text.slice(getFrontMatterInfo(text).contentStart));
-		void MarkdownRenderer.render(this.app, markdown, body, this.linksFrom(s, info), this.rendered);
+		void MarkdownRenderer.render(this.app, page.safe, body, this.linksFrom(s, info), this.rendered);
 	}
 
 	private onClick(e: MouseEvent): void {
@@ -144,4 +166,13 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			this.busy = false;
 		}
 	}
+}
+
+/** What a page holds that isn't safe: here, none of it runs or loads; in a note made from it, it can. */
+function alert(parent: HTMLElement, lines: readonly string[]): void {
+	const box = parent.createDiv({ cls: 'publictxt-alert', attr: { role: 'alert' } });
+	box.createDiv({ cls: 'publictxt-alert-title', text: 'This page holds content that runs or loads' });
+	const list = box.createEl('ul');
+	for (const line of lines) list.createEl('li', { text: line });
+	box.createDiv({ text: 'Here none of it runs or loads, rendered or not. Mirrored or forked, it is an ordinary note, where it can.' });
 }

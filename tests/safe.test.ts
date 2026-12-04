@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defused, shownText } from '../src/preview/safe.ts';
+import { anyFound, defuse, defused, foundText, shownText } from '../src/preview/safe.ts';
 
 const Z = '​';
 /** What is seen: the text without its zero-width spaces. */
@@ -63,4 +63,50 @@ test('defused: what is seen is unchanged', () => {
 test('shownText: whole, or cut at the limit', () => {
 	assert.deepEqual(shownText('abc', 3), { text: 'abc', cut: false });
 	assert.deepEqual(shownText('abcd', 3), { text: 'abc', cut: true });
+});
+
+const found = (s: string) => defuse(s).found;
+
+test('defuse: finds code a plugin runs, by language', () => {
+	const f = found('```dataviewjs\na\n```\n> - ```DataviewJS\n```js-engine\n```run-python\n```js\n```dataview\n```mermaid');
+	assert.deepEqual([...f.scripts], [['dataviewjs', 2], ['js-engine', 1], ['run-python', 1]]);
+});
+
+test('defuse: finds inline JavaScript, not inline queries', () => {
+	assert.equal(found('`$= dv.x()` and `= this.file.name` and `` $=y ``').inlineScripts, 2);
+});
+
+test('defuse: finds what loads from the web', () => {
+	assert.equal(found('![a](https://x.io/a.png) ![b](//x.io/b.png) ![c](c.png)').web, 2);
+	assert.equal(found('<img src="https://x.io/t.gif"> <span style="background:url(//t)">a</span> <img src="a.png">').web, 2);
+	// A reference image loads from the web only when its definition is there.
+	assert.equal(found('![a][web] ![b][Local] ![Web][]\n\n[web]: https://x.io/a.png\n[local]: b.png').web, 2);
+	// Links, plain and in HTML, load nothing until followed.
+	assert.equal(found('[x](https://x.io) <https://x.io> <a href="https://x.io">x</a>').web, 0);
+});
+
+test('defuse: finds HTML that runs or embeds, each once', () => {
+	const f = found('<script>x</script><IFRAME src="a"></iframe><iframe></iframe><span onclick="x()">a</span><b onmouseover=y>b</b><form>');
+	assert.deepEqual(f.active, ['event handlers', 'form', 'iframe', 'script']);
+});
+
+test('defuse: finds Templater commands, front matter too', () => {
+	assert.equal(found('---\ncreated: <% tp.date.now() %>\n---\n<%* await x() %> <%- y %>').templater, 3);
+});
+
+test('defuse: a plain page has nothing to tell', () => {
+	const f = found('# Title\n\n```js\nconst a = 1;\n```\n\n`code` <br> <sup>1</sup> ![i](img.png) [l](https://x.io) a < b');
+	assert.equal(anyFound(f), false);
+	assert.deepEqual(foundText(f), []);
+});
+
+test('foundText: a sentence each, counted', () => {
+	const f = found('```dataviewjs\n```\n```dataviewjs\n```\n```js-engine\n```\n`$=x` <script></script> ![a](https://x/a.png) <% y %>');
+	assert.deepEqual(foundText(f), [
+		'Code a plugin would run: 2 dataviewjs blocks, 1 js-engine block.',
+		'Inline JavaScript a plugin would run: 1 query ($=).',
+		'Templater commands: 1 (<% %>). Templater can run them when a note is made from this page.',
+		'HTML that runs or embeds: script.',
+		'1 image or embed from the web.',
+	]);
 });
