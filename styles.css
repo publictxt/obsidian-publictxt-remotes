@@ -237,3 +237,162 @@
 .publictxt-link-report .publictxt-quiet {
 	color: var(--text-muted);
 }
+
+/* Above the body: how it is shown, and what is compared. */
+.publictxt-upstream .publictxt-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-3);
+}
+
+.publictxt-upstream .publictxt-segmented {
+	display: inline-flex;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	overflow: hidden;
+}
+
+.publictxt-upstream .publictxt-segmented button {
+	border-radius: 0;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding: var(--size-4-1) var(--size-4-3);
+}
+
+.publictxt-upstream .publictxt-segmented button + button {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+.publictxt-upstream .publictxt-segmented button[aria-pressed='true'] {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.publictxt-upstream .publictxt-diff-stat {
+	display: inline-flex;
+	gap: var(--size-4-2);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.publictxt-upstream .publictxt-diff-added {
+	color: var(--color-green);
+}
+
+.publictxt-upstream .publictxt-diff-removed {
+	color: var(--color-red);
+}
+
+/* A diff: old and new line numbers, a sign, the text. Each line's cells sit in one grid, so numbers align. */
+.publictxt-upstream .publictxt-diff {
+	display: grid;
+	grid-template-columns: max-content max-content 1.5em minmax(0, 1fr);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: hidden;
+}
+
+.publictxt-upstream .publictxt-diff-line {
+	display: contents;
+}
+
+.publictxt-upstream .publictxt-diff-line > * {
+	padding: 1px 0;
+}
+
+.publictxt-upstream .publictxt-diff-num {
+	padding: 1px var(--size-4-2);
+	text-align: right;
+	color: var(--text-faint);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	background: var(--background-secondary);
+	user-select: none;
+}
+
+.publictxt-upstream .publictxt-diff-sign {
+	text-align: center;
+	color: var(--text-faint);
+	font-family: var(--font-monospace);
+	user-select: none;
+}
+
+.publictxt-upstream .publictxt-diff-text {
+	padding-right: var(--size-4-2);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.publictxt-upstream .publictxt-diff-line.is-added > * {
+	background-color: rgba(var(--color-green-rgb), 0.12);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-num {
+	background-color: rgba(var(--color-green-rgb), 0.2);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-removed > * {
+	background-color: rgba(var(--color-red-rgb), 0.12);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-num {
+	background-color: rgba(var(--color-red-rgb), 0.2);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-sign {
+	color: var(--color-green);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-sign {
+	color: var(--color-red);
+}
+
+/* The words that changed: the line's color, stronger. */
+.publictxt-upstream .publictxt-diff-word {
+	border-radius: 2px;
+}
+
+.publictxt-upstream .publictxt-diff-line.is-added .publictxt-diff-word {
+	background-color: rgba(var(--color-green-rgb), 0.35);
+}
+
+.publictxt-upstream .publictxt-diff-line.is-removed .publictxt-diff-word {
+	background-color: rgba(var(--color-red-rgb), 0.35);
+}
+
+/* Unchanged lines folded away, across the whole grid. */
+.publictxt-upstream .publictxt-diff-fold {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--size-4-2);
+	width: 100%;
+	height: auto;
+	padding: var(--size-4-1) var(--size-4-2);
+	border-radius: 0;
+	box-shadow: none;
+	background: var(--background-secondary-alt);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	border-top: 1px solid var(--background-modifier-border);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.publictxt-upstream .publictxt-diff-fold:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.publictxt-upstream .publictxt-diff-fold-icon {
+	display: inline-flex;
+	--icon-size: var(--icon-xs);
+}

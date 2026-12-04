@@ -41,8 +41,9 @@ metadata cache. Then:
 
 None of them asks about content that runs ([copy-safety.md](copy-safety.md)): the alert was on
 screen.
-- **Show source** / **Show rendered**: the text as it is, front matter included.
-  Rendered, it is made safe first ([Safety](#safety)).
+- **Rendered** / **Source**, above the text: the text as it is, front matter included, or
+  rendered, made safe first ([Safety](#safety)). The Upstream view adds **Changes**
+  ([compare.md](compare.md#changes)).
 
 Rendered, front matter is left out and links resolve from the path its mirror has or would have,
 so links to mirrored pages work. The tab closes once **Mirror** or **Update** has run (its notice
@@ -88,7 +89,7 @@ isn't rewritten. A sentence each:
 
 Then: here none of it runs or loads, rendered or not; mirrored or forked, it is an ordinary note,
 where it can. With an alert, the view opens on the source, so what is there is seen as it is;
-**Show rendered** renders it defused. Without, it opens rendered.
+**Rendered** renders it defused. Without, it opens rendered.
 
 Source view shows the text as is: it is never parsed. Over 500,000 characters (`RENDER_LIMIT`),
 nothing is rendered: the source shows, cut there, and the header says so. The blob is still

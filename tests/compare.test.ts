@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedText, editedText, readCompare, type Compare } from '../src/compare/compare.ts';
+import { changedText, editedText, readCompare, withoutProvenance, type Compare } from '../src/compare/compare.ts';
 
 const sha = (c: string) => c.repeat(40);
 
@@ -25,4 +25,12 @@ test('the header\'s sentences', () => {
 	assert.equal(changedText({ added: 2, removed: 1 }, true), '2 lines added, 1 removed since you mirrored.');
 	assert.equal(editedText(false, true), 'Your mirror is as you mirrored it.');
 	assert.equal(editedText(true, true), 'Your mirror is edited.');
+});
+
+test('withoutProvenance: the plugin\'s keys go, the note\'s stay', () => {
+	const note = '---\ntitle: A\nfork_repo: https://x\nfork_blob: abc\ntags:\n  - t\nmirror_path: a.md\n---\nBody\n';
+	assert.equal(withoutProvenance(note), '---\ntitle: A\ntags:\n  - t\n---\nBody\n');
+	assert.equal(withoutProvenance('---\nfork_repo: x\nfork_blob: y\n---\nBody\n'), 'Body\n');
+	assert.equal(withoutProvenance('Body only\n'), 'Body only\n');
+	assert.equal(withoutProvenance('---\nfork_repo:\n- a\n- b\ntitle: T\n---\nB'), '---\ntitle: T\n---\nB');
 });
