@@ -12,6 +12,7 @@ import { startFork } from '../fork/run.ts';
 import { updateForks } from '../fork/update-run.ts';
 import { mirrorFiles, stopMirroring } from '../mirror/run.ts';
 import { openPreview } from '../preview/run.ts';
+import { compareChange } from '../compare/run.ts';
 import { updateMirror, updateMirrors } from '../mirror/update-run.ts';
 import { UNREAD } from '../tags/run.ts';
 import { checkFromOf } from '../remote/fetch-from.ts';
@@ -149,6 +150,9 @@ export class CheckView extends ItemView {
 				break;
 			case 'update-mirror':
 				if (path) this.updateMirror(url, path);
+				break;
+			case 'compare-mirror':
+				if (path) this.compareMirror(url, path);
 				break;
 			case 'update-mirrors':
 				this.updateMirrors(url);
@@ -316,6 +320,13 @@ export class CheckView extends ItemView {
 		const r = this.result(url);
 		const change = r?.check?.mirrors.find((m) => m.path === path);
 		if (r?.check && change) void updateMirror(this.plugin, r.follow, r.check.head, change);
+	}
+
+	/** Shows what the last check found at head beside one upstream file's mirror. */
+	private compareMirror(url: string, path: string): void {
+		const c = this.result(url)?.check;
+		const change = c?.mirrors.find((m) => m.path === path);
+		if (c && change) void compareChange(this.app, c.url, c.head, change, change.notes[0]?.path);
 	}
 
 	private updateMirrors(url: string): void {

@@ -108,7 +108,7 @@ function fileRow(parent: HTMLElement, label: string, file: RemoteFile, d: Drawin
 	}
 	const copyable = canFork({ path: file.path, status: file.status ?? '' });
 	// A file that can be copied is previewed first: its name opens it read-only.
-	if (copyable) inner.createEl('a', { text: label, attr: { ...actionAttrs('preview', file.path), 'aria-label': `Preview ${file.path}` } });
+	if (copyable) previewLink(inner, label, file.path);
 	else inner.appendText(label);
 	if (file.from) inner.appendText(` (from ${file.from})`);
 	if (!copyable) return;
@@ -124,6 +124,11 @@ function fileRow(parent: HTMLElement, label: string, file: RemoteFile, d: Drawin
 	if (d.unsettled.has(file.path)) rowAction(inner, 'compare', file.path, 'Compare', 'Compare your fork with upstream');
 	else if (c.forked.has(file.path)) inner.createSpan({ cls: 'publictxt-quiet', text: ' forked' });
 	rowAction(inner, 'fork', file.path, 'Fork', mirror === undefined ? `Fork ${file.path} into your notes` : 'Move the mirror into your notes, as your fork');
+}
+
+/** `label`, as a link that previews the upstream file `path` at the check's head. */
+export function previewLink(inner: HTMLElement, label: string, path: string): void {
+	inner.createEl('a', { text: label, attr: { ...actionAttrs('preview', path), 'aria-label': `Preview ${path}` } });
 }
 
 /** A tick box at the start of a row, for the file or folder `path`: ticked, half ticked or clear. */

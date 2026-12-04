@@ -5,7 +5,8 @@ Read an upstream page before copying it: rendered, read-only, nothing written to
 ## Open
 
 - In the check view, a Markdown file's name, in **What's new** or **All files**, previews it at
-  the head the check saw. Only rows that can be mirrored or forked have one.
+  the head the check saw. Only rows that can be mirrored or forked have one. So does the name of
+  a file changed (not gone) in **Mirrors changed upstream** or **Forks changed upstream**.
 - **Preview a file from a source**: pick source (skipped if one), fetch head, pick file, as
   **Mirror a file from a source** does.
 

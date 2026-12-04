@@ -11,7 +11,7 @@ import { isLocalRepo } from '../sources/repo-url.ts';
 import type { CheckFrom } from '../sources/schema.ts';
 import type { TagsState } from '../tags/run.ts';
 import { actionAttrs, setAction } from './check-actions.ts';
-import { folderRows, listed, rowAction, type Drawing } from './file-rows.ts';
+import { folderRows, listed, previewLink, rowAction, type Drawing } from './file-rows.ts';
 import { sourceOpen, type SourceUi } from './source-ui.ts';
 import { filterButton, filtering, answered, narrowed, renderFilter } from './filter-panel.ts';
 import { treeFlair, treeItem } from './tree.ts';
@@ -176,20 +176,34 @@ function mirrors(el: HTMLElement, c: SourceCheck): void {
 	if (!c.mirrors.length) return;
 	el.createEl('h5', { text: `Mirrors changed upstream (${c.mirrors.length})` });
 	for (const m of c.mirrors) {
-		const { inner } = treeItem(el);
-		inner.createSpan({ cls: `publictxt-status-${m.status}`, text: m.status === 'removed' ? 'gone upstream' : 'changed upstream' });
-		inner.appendText(` ${m.path}`);
-		if (m.status === 'modified') rowAction(inner, 'update-mirror', m.path, 'Update', 'Overwrite the mirror with what is upstream now');
-		else {
+		const inner = changedRow(el, m.path, m.status);
+		if (m.status === 'modified') {
+			rowAction(inner, 'compare-mirror', m.path, 'Compare', 'Compare the mirror with upstream');
+			rowAction(inner, 'update-mirror', m.path, 'Update', 'Overwrite the mirror with what is upstream now');
+		} else {
 			rowAction(inner, 'unmirror', m.path, 'Remove', 'Stop mirroring: the mirror goes to the trash');
 			rowAction(inner, 'fork', m.path, 'Fork', 'Keep it: the mirror moves into your notes, as your fork');
 		}
-		for (const note of m.notes) {
-			const row = treeItem(el);
-			row.self.addClass('publictxt-copy');
-			row.inner.createEl('a', { text: note.path, attr: { 'data-open': note.path } });
-		}
+		for (const note of m.notes) copyRow(el, note.path);
 	}
+}
+
+/** A changed file's row, for its actions: what happened, then its name, which previews it at head while it is upstream. */
+function changedRow(el: HTMLElement, path: string, status: 'modified' | 'removed'): HTMLElement {
+	const { inner } = treeItem(el);
+	inner.createSpan({ cls: `publictxt-status-${status}`, text: status === 'removed' ? 'gone upstream' : 'changed upstream' });
+	inner.appendText(' ');
+	if (status === 'modified') previewLink(inner, path, path);
+	else inner.appendText(path);
+	return inner;
+}
+
+/** A row under a changed file for one of its copies, which opens it. */
+function copyRow(el: HTMLElement, path: string): HTMLElement {
+	const { self, inner } = treeItem(el);
+	self.addClass('publictxt-copy');
+	inner.createEl('a', { text: path, attr: { 'data-open': path } });
+	return inner;
 }
 
 /** One row per upstream file, then a row per note forked from it, latest first. */
@@ -197,19 +211,15 @@ function forks(el: HTMLElement, c: SourceCheck): void {
 	if (!c.forks.length) return;
 	el.createEl('h5', { text: `Forks changed upstream (${c.forks.length})` });
 	for (const f of c.forks) {
-		const { inner } = treeItem(el);
-		inner.createSpan({ cls: `publictxt-status-${f.status}`, text: f.status === 'removed' ? 'gone upstream' : 'changed upstream' });
-		inner.appendText(` ${f.path}`);
+		const inner = changedRow(el, f.path, f.status);
 		if (f.status === 'modified') rowAction(inner, 'compare', f.path, 'Compare', 'Compare the latest copy with upstream');
 		else {
 			rowAction(inner, 'detach', f.path, 'Detach', 'Make these notes no longer forks');
 			rowAction(inner, 'keep-gone', f.path, 'Keep', 'Keep them as forks, and stop listing this');
 		}
 		for (const [i, copy] of f.copies.entries()) {
-			const row = treeItem(el);
-			row.self.addClass('publictxt-copy');
-			row.inner.createEl('a', { text: copy.path, attr: { 'data-open': copy.path } });
-			if (i === 0 && f.copies.length > 1) row.inner.createSpan({ cls: 'publictxt-quiet', text: ' · latest' });
+			const row = copyRow(el, copy.path);
+			if (i === 0 && f.copies.length > 1) row.createSpan({ cls: 'publictxt-quiet', text: ' · latest' });
 		}
 	}
 }

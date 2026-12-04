@@ -7,7 +7,7 @@ import type PublicTxtPlugin from '../main.ts';
 import { isFrom } from '../copy/copy.ts';
 import { isEdited, type NoteParts } from '../copy/edited.ts';
 import { noteParts as parts } from '../copy/run.ts';
-import type { DiffStat } from '../remote/host.ts';
+import type { DiffStat, Head } from '../remote/host.ts';
 import { vaultHost } from '../remote/vault-host.ts';
 import { readForkMeta, readMirrorMeta, type ForkMeta, type MirrorMeta } from '../sources/fork-meta.ts';
 import type { Follow } from '../sources/follow-note.ts';
@@ -46,6 +46,15 @@ export async function openCompare(app: App, c: Compare): Promise<void> {
 	right ??= workspace.createLeafBySplit(left, 'vertical');
 	await right.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
 	await workspace.revealLeaf(right);
+}
+
+/**
+ * Compares an upstream file that changed, as a check at `head` found it, with its copy `note`
+ * (a fork's latest, or its mirror). Nothing when it is gone upstream or has no copy.
+ */
+export async function compareChange(app: App, url: string, head: Head, change: { path: string; blob: string | null }, note: string | undefined): Promise<void> {
+	if (!note || change.blob === null) return;
+	await openCompare(app, { source: url, path: change.path, blob: change.blob, branch: head.branch, commit: head.commit, note });
 }
 
 /** What the Upstream view shows for a compare. */

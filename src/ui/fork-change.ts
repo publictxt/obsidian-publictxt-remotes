@@ -4,7 +4,7 @@
 import { Notice } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import type { ForkChange, SourceCheck } from '../check/check.ts';
-import { compareChange } from '../fork/compare-run.ts';
+import { compareChange } from '../compare/run.ts';
 import { detach, keepGone } from '../fork/update-run.ts';
 import { errorText } from '../remote/vault-host.ts';
 import { ConfirmModal } from './confirm-modal.ts';
@@ -13,7 +13,7 @@ import { ConfirmModal } from './confirm-modal.ts';
 export function actOnForkChange(plugin: PublicTxtPlugin, action: 'compare' | 'detach' | 'keep-gone', c: SourceCheck, change: ForkChange): void {
 	const { app } = plugin;
 	const told = (job: Promise<void>) => job.catch((e: unknown) => void new Notice(errorText(e)));
-	if (action === 'compare') void told(compareChange(app, c.url, c.head, change));
+	if (action === 'compare') void told(compareChange(app, c.url, c.head, change, change.copies[0]?.path));
 	else if (action === 'keep-gone') void told(keepGone(plugin, c.url, change));
 	else new ConfirmModal(app, 'Detach from upstream?', detachQuestion(change), 'Detach', () => told(detach(plugin, c.url, change))).open();
 }
