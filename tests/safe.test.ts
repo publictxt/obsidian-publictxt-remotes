@@ -12,6 +12,10 @@ test('defused: code blocks name no language a plugin handles, wherever they are'
 	assert.equal(defused('> [!note]\n> ```dataviewjs\n> x\n> ```'), `> [!note]\n> \`\`\`${Z}dataviewjs\n> x\n> \`\`\``);
 	assert.equal(defused('- item\n  ```js\n  x\n  ```'), `- item\n  \`\`\`${Z}js\n  x\n  \`\`\``);
 	assert.equal(defused('1. ```dataviewjs'), `1. \`\`\`${Z}dataviewjs`);
+	// Behind any mix of list and quote markers, however deep.
+	assert.equal(defused('- > ```dataviewjs'), `- > \`\`\`${Z}dataviewjs`);
+	assert.equal(defused('> 1. > - ````dataviewjs'), `> 1. > - \`\`\`\`${Z}dataviewjs`);
+	assert.equal(defused('\t\t```\tdataviewjs'), `\t\t\`\`\`\t${Z}dataviewjs`);
 	// A fence that closes, or one with no language, is left.
 	assert.equal(defused('```\nx\n```'), '```\nx\n```');
 });

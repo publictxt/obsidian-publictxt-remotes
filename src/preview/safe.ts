@@ -34,8 +34,11 @@ const REMOTE_IMAGE = /!(?=\[(?:[^\]\\\n]|\\.)*\]\(\s*<?\s*(?:[a-z][a-z0-9+.-]*:)
 /** A reference image, `![alt][id]` or `![alt][]`: its target is elsewhere in the text. */
 const REFERENCE_IMAGE = /!(?=\[(?:[^\]\\\n]|\\.)*\]\[)/g;
 
-/** A fence that opens a code block with a language, after any quote or list markers. */
-const FENCE_INFO = /^((?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:`{3,}|~{3,})[ \t]*)(?=\S)/gm;
+/**
+ * A language after a fence, wherever three backticks or tildes are: not only where a line starts
+ * one, so a fence behind any mix of quote and list markers is caught. Elsewhere it changes nothing seen.
+ */
+const FENCE_INFO = /((?:`{3,}|~{3,})[ \t]*)(?=[^\s`~])/g;
 
 /** Inline code a plugin evaluates: Dataview's `= …` and `$= …` queries. */
 const INLINE_QUERY = /(`+[ \t]*)(?=\$?=)/g;

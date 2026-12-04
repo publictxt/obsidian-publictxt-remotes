@@ -42,8 +42,11 @@ Each rewrite puts a zero-width space where it breaks the form, which leaves what
 unchanged, in code too. So the whole text is rewritten, without telling code from prose: a wrong
 guess there can't leave anything live.
 
-- **Code blocks**: their language is broken (```` ```·dataviewjs ````), in callouts and lists
-  too, so no plugin's code block processor takes them. Highlighting goes with it.
+- **Code blocks**: the language after every run of three backticks or tildes is broken
+  (```` ```·dataviewjs ````), wherever it is: no parsing, so fences behind any mix of quote and
+  list markers are caught. No plugin's code block processor takes them. Highlighting goes with it.
+  Not wrapped in markers: that needs knowing where each block ends, and a wrong guess turns code
+  into live Markdown.
 - **Inline queries**: code starting `=` or `$=` (Dataview's defaults) isn't evaluated.
 - **Images** on the web, `![](https://…)` or `//…`, and every reference image `![a][id]`, become
   links. Local images and `![[…]]` embeds show.
