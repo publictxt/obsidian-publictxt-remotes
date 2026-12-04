@@ -66,6 +66,8 @@ export interface CompareInfo {
 	stat: DiffStat | null;
 	/** The version the copy came from, to tell whether it was edited; `null`: can't be read. */
 	forked: NoteParts | null;
+	/** Its text, to show what changed upstream since. */
+	forkedText: string | null;
 	/** The copy's text already came from this version: nothing to do. */
 	current: boolean;
 	/** The copy is a mirror, not a fork: its provenance. Its one action is **Update**. */
@@ -94,13 +96,14 @@ export async function loadCompare(plugin: PublicTxtPlugin, c: Compare): Promise<
 	const host = vaultHost(app, data);
 	const text = await host.blob(c.source, c.blob);
 	const stat = await host.diffStat(c.source, meta.blob, c.blob);
-	let forked: NoteParts | null = null;
+	let forkedText: string | null = null;
 	try {
-		forked = parts(await host.blob(c.source, meta.blob));
+		forkedText = await host.blob(c.source, meta.blob);
 	} catch {
 		// Gone upstream (history rewritten): the view says it can't tell.
 	}
-	return { follow, text, stat, forked, current: meta.blob === c.blob, mirror: mirror ? meta : null };
+	const forked = forkedText === null ? null : parts(forkedText);
+	return { follow, text, stat, forked, forkedText, current: meta.blob === c.blob, mirror: mirror ? meta : null };
 }
 
 /** Whether the copy is edited since it was made, as it is now; `null`: can't tell. */

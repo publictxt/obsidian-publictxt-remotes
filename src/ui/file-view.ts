@@ -1,11 +1,24 @@
 // What the Upstream and Preview views share: an upstream file, read-only, read when the view's
-// state is set, drawn rendered or as source under a header of actions. Each view says what it
-// shows, how to read it, and what its actions do.
+// state is set, drawn rendered, as source, or as what changed (a view with comparisons), under a
+// header of actions. Each view says what it shows, how to read it, and what its actions do.
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import { alertOf, defuse, defused, RENDER_LIMIT, SCAN_LIMIT, shownText, type Alert } from '../copy/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
+import { diffTexts } from '../compare/diff.ts';
+import { drawDiff } from './diff-view.ts';
+
+/** How the file is shown: what changed, rendered, or its text as it is. */
+type Mode = 'changes' | 'rendered' | 'source';
+
+/** Two texts a view can show the changes between: `old` into `new`. */
+export interface Comparison {
+	id: string;
+	/** Its name on its button. */
+	label: string;
+	texts(): Promise<{ old: string; new: string }>;
+}
 
 /** An upstream file's text, made ready to show once per load: drawing again doesn't scan it again. */
 interface Page {
@@ -46,7 +59,13 @@ export abstract class FileView<S extends object, I> extends ItemView {
 	protected info: I | null = null;
 	private page: Page | null = null;
 	private problem: string | null = null;
-	private showSource = false;
+	private mode: Mode = 'rendered';
+	/** The comparison shown as **Changes**, by id. */
+	private comparison: string | null = null;
+	/** Counts drawings of changes, so a slow one that was overtaken draws nothing. */
+	private diffs = 0;
+	/** Where to scroll once changes drawn again are there. */
+	private scrollTo: number | null = null;
 	/** An action is writing. */
 	private busy = false;
 	/** Counts loads, so a slow one that was overtaken draws nothing. */
@@ -73,6 +92,10 @@ export abstract class FileView<S extends object, I> extends ItemView {
 	protected abstract act(action: string, s: S, info: I): void;
 	/** What the view says with nothing to show. */
 	protected abstract readonly nothing: string;
+	/** What it can show the changes of, the first shown first. None: no **Changes**. */
+	protected comparisons(_s: S, _info: I): Comparison[] {
+		return [];
+	}
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass('publictxt-upstream');
@@ -86,7 +109,6 @@ export abstract class FileView<S extends object, I> extends ItemView {
 
 	async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		this.shown = this.parse(state);
-		this.showSource = false;
 		await super.setState(state, result);
 		// Not awaited: git may be slow. As Obsidian starts, wait for the vault to be there.
 		this.app.workspace.onLayoutReady(() => void this.read());
@@ -106,8 +128,10 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			if (turn !== this.loads) return;
 			this.info = info;
 			this.page = pageOf(this.textOf(info));
-			// Anything not safe: the source first, so what is there is seen as it is.
-			this.showSource = this.page.alert !== null;
+			const first = this.comparisons(s, info)[0];
+			this.comparison = first?.id ?? null;
+			// Anything not safe: as text first, changes or source, so what is there is seen as it is.
+			this.mode = first ? 'changes' : this.page.alert ? 'source' : 'rendered';
 		} catch (e) {
 			if (turn !== this.loads) return;
 			this.problem = errorText(e);
@@ -138,13 +162,26 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		const what = head.createEl('p');
 		const row = head.createDiv({ cls: 'publictxt-actions' });
 		this.describe(what, row, s, info);
-		// Too long to render: its source, cut, is all there is to see.
-		if (page.cut) what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
-		else row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
+		const comparisons = this.comparisons(s, info);
+		const comparison = comparisons.find((c) => c.id === this.comparison) ?? comparisons[0];
+		// Too long to render: its source, cut, is all there is to see, beside its changes.
+		if (page.cut && this.mode === 'rendered') this.mode = 'source';
+		if (page.cut && this.mode === 'source') what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
 		if (page.alert) alert(head, page.alert);
+		const modes: [Mode, string][] = [];
+		if (comparison) modes.push(['changes', 'Changes']);
+		if (!page.cut) modes.push(['rendered', 'Rendered']);
+		modes.push(['source', 'Source']);
+		const bar = el.createDiv({ cls: 'publictxt-toolbar' });
+		if (modes.length > 1) segmented(bar, 'Show', modes.map(([m, label]) => [`mode:${m}`, label, m === this.mode]));
+		if (this.mode === 'changes' && comparisons.length > 1) segmented(bar, 'Compare', comparisons.map((c) => [`compare:${c.id}`, c.label, c === comparison]));
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
-		if (this.showSource || page.safeBody === null) {
+		if (this.mode === 'changes' && comparison) {
+			void this.drawChanges(body, bar.createSpan({ cls: 'publictxt-diff-stat' }), comparison);
+			return;
+		}
+		if (this.mode === 'source' || page.safeBody === null) {
 			body.createEl('pre', { cls: 'publictxt-source', text: page.text });
 			return;
 		}
@@ -159,10 +196,45 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		const action = target?.closest<HTMLElement>('[data-action]')?.dataset.action;
 		const { shown: s, info } = this;
 		if (!action || !s || !info || this.busy) return;
-		if (action === 'source') {
-			this.showSource = !this.showSource;
+		if (action.startsWith('mode:')) {
+			this.mode = action.slice('mode:'.length) as Mode;
+			this.render();
+		} else if (action.startsWith('compare:')) {
+			this.comparison = action.slice('compare:'.length);
 			this.render();
 		} else this.act(action, s, info);
+	}
+
+	/** Draws the changes of `comparison` into `body`, and how many into `stat`. */
+	private async drawChanges(body: HTMLElement, stat: HTMLElement, comparison: Comparison): Promise<void> {
+		const turn = ++this.diffs;
+		let texts: { old: string; new: string };
+		try {
+			texts = await comparison.texts();
+		} catch (e) {
+			if (turn === this.diffs) body.createEl('p', { cls: 'publictxt-error', text: errorText(e) });
+			return;
+		}
+		if (turn !== this.diffs) return;
+		const diff = diffTexts(texts.old, texts.new);
+		if (!diff) {
+			body.createEl('p', { cls: 'publictxt-quiet', text: 'Too long to compare: see it as source.' });
+			return;
+		}
+		if (diff.added + diff.removed > 0) {
+			stat.createSpan({ cls: 'publictxt-diff-added', text: `+${diff.added}` });
+			stat.createSpan({ cls: 'publictxt-diff-removed', text: `−${diff.removed}` });
+		}
+		drawDiff(body, diff);
+		if (this.scrollTo !== null) this.contentEl.scrollTop = this.scrollTo;
+		this.scrollTo = null;
+	}
+
+	/** Draws the changes again, where they were scrolled to: what they compare may have changed. */
+	protected redrawChanges(): void {
+		if (this.mode !== 'changes' || !this.info) return;
+		this.scrollTo = this.contentEl.scrollTop;
+		this.render();
 	}
 
 	/** Runs an action. Done, the view has served and its pane closes; failed, it stays and says why. */
@@ -177,6 +249,14 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		} finally {
 			this.busy = false;
 		}
+	}
+}
+
+/** A row of buttons, one pressed: `[action, label, pressed]`. */
+function segmented(parent: HTMLElement, label: string, options: [string, string, boolean][]): void {
+	const group = parent.createDiv({ cls: 'publictxt-segmented', attr: { role: 'group', 'aria-label': label } });
+	for (const [action, text, pressed] of options) {
+		group.createEl('button', { text, attr: { 'data-action': action, 'aria-pressed': String(pressed) } });
 	}
 }
 

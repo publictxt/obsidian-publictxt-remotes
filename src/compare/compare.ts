@@ -2,6 +2,7 @@
 // it. What it is of, and the header's sentences. Pure.
 
 import type { DiffStat } from '../remote/host.ts';
+import { PROVENANCE_KEYS } from '../sources/fork-meta.ts';
 import { isRecord, isSha, repoPath, str } from '../util/validate.ts';
 
 /** What a compare shows: an upstream file as it is at a head, beside one note copied from it: a fork or a mirror. */
@@ -42,4 +43,24 @@ export function editedText(edited: boolean | null, mirrored = false): string {
 	const copy = mirrored ? 'mirror' : 'copy';
 	if (edited === null) return `Can't tell whether your ${copy} is edited.`;
 	return edited ? `Your ${copy} is edited.` : `Your ${copy} is as you ${mirrored ? 'mirrored' : 'forked'} it.`;
+}
+
+/**
+ * A copy's text without the keys the plugin wrote into its front matter (`fork_*`, `mirror_*`), so
+ * a diff with upstream shows only the note's own changes. Front matter left empty goes too.
+ */
+export function withoutProvenance(text: string): string {
+	const m = /^---\r?\n([\s\S]*?\r?\n)?---[^\S\r\n]*(\r?\n|$)/.exec(text);
+	if (!m) return text;
+	const kept: string[] = [];
+	let dropping = false;
+	for (const line of (m[1] ?? '').split(/(?<=\n)/)) {
+		const key = /^([^\s:#-][^:]*):/.exec(line)?.[1]?.trim();
+		// A key's own lines: indented, or list items under it.
+		if (key === undefined && dropping && /^(\s|- |-$)/.test(line)) continue;
+		dropping = key !== undefined && PROVENANCE_KEYS.includes(key);
+		if (!dropping) kept.push(line);
+	}
+	const rest = text.slice(m[0].length);
+	return kept.some((l) => l.trim() !== '') ? `---\n${kept.join('')}---\n${rest}` : rest;
 }

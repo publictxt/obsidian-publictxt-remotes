@@ -2,18 +2,21 @@
 // mirror, and what to do about the difference (docs/features/fork-update.md). src/fork/update-run.ts
 // does it; a mirror's update, src/mirror/update-run.ts.
 
-import { changedText, editedText, readCompare, type Compare } from '../compare/compare.ts';
-import { copyEdited, loadCompare, VIEW_TYPE_UPSTREAM, type CompareInfo } from '../compare/run.ts';
+import { debounce } from 'obsidian';
+import { changedText, editedText, readCompare, withoutProvenance, type Compare } from '../compare/compare.ts';
+import { copyEdited, copyOf, loadCompare, VIEW_TYPE_UPSTREAM, type CompareInfo } from '../compare/run.ts';
 import { keepMine, overwrite, writeAlongside } from '../fork/update-run.ts';
 import { updateMirror } from '../mirror/update-run.ts';
 import type { Head } from '../remote/host.ts';
 import { ConfirmModal } from './confirm-modal.ts';
-import { FileView } from './file-view.ts';
+import { FileView, type Comparison } from './file-view.ts';
 
 export class UpstreamView extends FileView<Compare, CompareInfo> {
 	protected readonly nothing = 'Nothing to compare. Use the check view to compare a fork with upstream.';
 	/** Where the header says whether the copy is edited: kept current as the note changes. */
 	private editedEl: HTMLElement | null = null;
+	/** The note beside it was saved: its changes drawn again, once it settles. */
+	private readonly noteSaved = debounce(() => this.redrawChanges(), 500, true);
 
 	getViewType(): string {
 		return VIEW_TYPE_UPSTREAM;
@@ -30,7 +33,9 @@ export class UpstreamView extends FileView<Compare, CompareInfo> {
 	async onOpen(): Promise<void> {
 		this.registerEvent(
 			this.app.vault.on('modify', (f) => {
-				if (f.path === this.shown?.note) void this.showEdited();
+				if (f.path !== this.shown?.note) return;
+				void this.showEdited();
+				this.noteSaved();
 			}),
 		);
 		await super.onOpen();
@@ -51,6 +56,27 @@ export class UpstreamView extends FileView<Compare, CompareInfo> {
 	/** As if it were in the note beside it. */
 	protected linksFrom(c: Compare): string {
 		return c.note;
+	}
+
+	/**
+	 * What changed upstream since the copy was made (while it can be read, and there is a change),
+	 * then the copy as it is now against upstream: what **Overwrite** would do.
+	 */
+	protected comparisons(c: Compare, info: CompareInfo): Comparison[] {
+		const out: Comparison[] = [];
+		const { forkedText, text, current } = info;
+		if (forkedText !== null && !current) out.push({ id: 'upstream', label: 'Upstream changes', texts: () => Promise.resolve({ old: forkedText, new: text }) });
+		out.push({
+			id: 'yours',
+			label: 'Yours → upstream',
+			texts: async () => ({ old: withoutProvenance((await copyOf(this.app, c)).text), new: text }),
+		});
+		return out;
+	}
+
+	async onClose(): Promise<void> {
+		this.noteSaved.cancel();
+		await super.onClose();
 	}
 
 	protected render(): void {
