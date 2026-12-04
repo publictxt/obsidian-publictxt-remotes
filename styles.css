@@ -125,7 +125,16 @@
 	color: var(--text-muted);
 }
 
-.publictxt-upstream .publictxt-upstream-body pre {
+/* As the note beside it reads, not the interface's smaller size: the two are compared. */
+.publictxt-upstream .publictxt-upstream-body {
+	font-family: var(--font-text);
+	font-size: var(--font-text-size);
+	line-height: var(--line-height-normal);
+}
+
+/* Source as the editor shows it; code blocks in the rendered text keep their own font. */
+.publictxt-upstream .publictxt-upstream-body pre.publictxt-source {
+	font: inherit;
 	white-space: pre-wrap;
 	user-select: text;
 }
@@ -192,4 +201,22 @@
 
 .publictxt-check .publictxt-chip-more {
 	color: var(--text-muted);
+}
+
+.publictxt-upstream .publictxt-alert {
+	border: 1px solid var(--color-orange);
+	border-radius: var(--radius-s);
+	background-color: rgba(var(--color-orange-rgb), 0.1);
+	color: var(--text-normal);
+	padding: var(--size-4-2) var(--size-4-3);
+	margin: var(--size-4-2) 0;
+}
+
+.publictxt-upstream .publictxt-alert-title {
+	font-weight: var(--font-semibold);
+	color: var(--color-orange);
+}
+
+.publictxt-upstream .publictxt-alert ul {
+	margin: var(--size-4-1) 0;
 }

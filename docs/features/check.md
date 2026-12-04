@@ -65,7 +65,8 @@ Then lists:
   back after **Mark as seen**. Folders start closed. Browsing changes no state and stays on
   across checks.
 
-**File rows** in What's new and All files. Markdown files not removed have a tick box and:
+**File rows** in What's new and All files. Markdown files not removed have a tick box, a name
+that previews the file ([preview.md](preview.md)), and:
 
 | File | Row has |
 |---|---|
@@ -97,4 +98,4 @@ lists, persist like open folders, and don't count files a later check doesn't li
 
 Pure: `src/check/check.ts`, `file-tree.ts`, `selection.ts`, `filter.ts`. Vault: `src/check/run.ts`. UI:
 `src/ui/check-view.ts`, `check-source.ts`, `file-rows.ts`, `source-ui.ts`, `check-actions.ts`,
-`fork-change.ts`, `tree.ts`, `filter-panel.ts`.
+`fork-change.ts`, `tree.ts`, `filter-panel.ts`. Preview: [preview.md](preview.md).

@@ -7,7 +7,7 @@ Read only what the task needs.
 | [intent.md](intent.md) | Why the plugin exists, the decisions that shape it, what's open |
 | [naming.md](naming.md) | Vocabulary, frozen ids, where the code lives |
 | [features/](features/) | What each feature does: the reference. One file per feature |
-| `plans/` | What's planned and not built: none now. A plan goes once built |
+| [plans/](plans/) | What's planned and not built: [copy-safety.md](plans/copy-safety.md). A plan goes once built |
 
 Features:
 
@@ -18,6 +18,7 @@ Features:
 | [tags.md](features/tags.md) | Tags of a source's pages: the filter, the tag index, followed tags |
 | [git.md](features/git.md) | `RemoteHost` over the git CLI: clones, commands, errors |
 | [local.md](features/local.md) | Local sources, local copies, making a repo, snapshot |
+| [preview.md](features/preview.md) | Previewing an upstream page before mirroring or forking |
 | [mirror.md](features/mirror.md) | Mirror provenance; mirror, update, stop |
 | [fork.md](features/fork.md) | Fork provenance; the fork modal |
 | [fork-update.md](features/fork-update.md) | Compare, overwrite, write alongside, keep, detach |

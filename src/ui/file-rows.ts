@@ -94,7 +94,7 @@ export interface RemoteFile {
 
 /**
  * A file's row: what happened to it, then `label` (its name), then, if it is Markdown and at
- * head, a tick box and its actions. "Mirror", or for one already mirrored the word "mirrored"
+ * head, a tick box and its actions, and its name previews it. "Mirror", or for one already mirrored the word "mirrored"
  * (which opens the mirror) and "stop". Then "fork"; one already forked has "compare" before
  * it while its forks aren't settled, else the word "forked".
  */
@@ -106,9 +106,12 @@ function fileRow(parent: HTMLElement, label: string, file: RemoteFile, d: Drawin
 		inner.createSpan({ cls: `publictxt-status-${file.status}`, text: file.status });
 		inner.appendText(' ');
 	}
-	inner.appendText(label);
+	const copyable = canFork({ path: file.path, status: file.status ?? '' });
+	// A file that can be copied is previewed first: its name opens it read-only.
+	if (copyable) inner.createEl('a', { text: label, attr: { ...actionAttrs('preview', file.path), 'aria-label': `Preview ${file.path}` } });
+	else inner.appendText(label);
 	if (file.from) inner.appendText(` (from ${file.from})`);
-	if (!canFork({ path: file.path, status: file.status ?? '' })) return;
+	if (!copyable) return;
 	tickBox(item, 'select', file.path, ui.selected.has(file.path) ? 'all' : 'none');
 	const mirror = c.mirrored.get(file.path);
 	if (mirror === undefined) rowAction(inner, 'mirror', file.path, 'Mirror', `Copy ${file.path} into the community folder, as upstream's`);

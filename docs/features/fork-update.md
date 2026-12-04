@@ -23,6 +23,7 @@ a link, or Obsidian updating one whose target moved, is no edit); or the parsed 
 differs, `fork_*` and `mirror_*` aside (parsed, because Obsidian rewrites the YAML).
 
 Below the header: upstream rendered, front matter hidden; **Show source** toggles raw text.
+Rendered safely, with alerts, and cut when too long, as a preview is ([preview.md](preview.md#safety)).
 
 ## Actions
 
@@ -68,4 +69,4 @@ left and what failed (sticky if any). The updated notes' links are converted.
 ## Code
 
 Pure: `src/fork/update.ts`, `src/copy/edited.ts`; `isSettled()`, `latestFirst()` in `src/check/check.ts`; `selectedForks()` in `src/check/selection.ts`. Vault:
-`src/fork/update-run.ts`, `compare-run.ts`. UI: `src/ui/upstream-view.ts`.
+`src/fork/update-run.ts`, `compare-run.ts`. UI: `src/ui/upstream-view.ts` on `src/ui/file-view.ts` (shared with the Preview view).

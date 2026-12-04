@@ -11,6 +11,7 @@ import type { CopySource } from '../copy/copy.ts';
 import { startFork } from '../fork/run.ts';
 import { updateForks } from '../fork/update-run.ts';
 import { mirrorFiles, stopMirroring } from '../mirror/run.ts';
+import { openPreview } from '../preview/run.ts';
 import { updateMirror, updateMirrors } from '../mirror/update-run.ts';
 import { UNREAD } from '../tags/run.ts';
 import { checkFromOf } from '../remote/fetch-from.ts';
@@ -133,6 +134,9 @@ export class CheckView extends ItemView {
 				break;
 			case 'ack':
 				void this.plugin.acknowledge(url);
+				break;
+			case 'preview':
+				if (path) this.preview(url, path);
 				break;
 			case 'mirror':
 				if (path) this.mirror(url, [path]);
@@ -278,6 +282,12 @@ export class CheckView extends ItemView {
 	private fork(url: string, path: string): void {
 		const source = this.forkSource(url);
 		if (source) void startFork(this.plugin, source.from, [path]);
+	}
+
+	/** Shows a file as it is at the head the user is looking at, before copying it. */
+	private preview(url: string, path: string): void {
+		const source = this.forkSource(url);
+		if (source) void openPreview(this.app, this.plugin.data, source.from, path);
 	}
 
 	private mirror(url: string, paths: readonly string[], done?: () => void): void {
