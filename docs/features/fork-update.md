@@ -63,7 +63,8 @@ Every copy of each file, the check's and any found now, settled ones aside, is j
 own `fork_blob`: not edited, it is overwritten as **Overwrite** does; edited, or can't tell, it is
 left. Nothing gets `fork_seen`. A file leaves the list, and its tick clears, once all its copies
 are settled; with one left, **Compare** is the way on. The versions are read in one go
-(`blobs()`): those in the clone already, the rest fetched. One notice: the count, then what was
+(`blobs()`): those in the clone already, the rest fetched. Head's versions are checked, and
+asked about once, before any is written ([copy-safety.md](copy-safety.md)). One notice: the count, then what was
 left and what failed (sticky if any). The updated notes' links are converted.
 
 ## Code

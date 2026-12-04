@@ -7,6 +7,7 @@ import type PublicTxtPlugin from '../main.ts';
 import { isSettled, type ForkChange } from '../check/check.ts';
 import { copiesOf, isFrom } from '../copy/copy.ts';
 import { isEdited, type NoteParts } from '../copy/edited.ts';
+import { checkBeforeCopy } from '../copy/risk-run.ts';
 import { noteParts as parts, overwriteWithProvenance } from '../copy/run.ts';
 import { scanForks } from '../sources/forks.ts';
 import type { DiffStat, Head } from '../remote/host.ts';
@@ -133,7 +134,8 @@ export async function detach(plugin: PublicTxtPlugin, url: string, change: ForkC
 
 /**
  * Overwrites each copy of the forked files `changes` that isn't edited with upstream's version at
- * `head`; those edited, or that may be, are left, and named. Settled copies aren't written. A file
+ * `head`; those edited, or that may be, are left, and named. Head's versions are checked first,
+ * and asked about once: a file left out stays listed. Settled copies aren't written. A file
  * leaves the last check once all its copies are settled. Gives the files that did.
  */
 export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head: Head, changes: readonly ForkChange[]): Promise<string[]> {
@@ -141,12 +143,20 @@ export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head:
 	const total = noForksUpdated();
 	const settled: string[] = [];
 	const written: TFile[] = [];
+	const skipped: string[] = [];
 	try {
 		const todo = changes.filter((c): c is ForkChange & { blob: string } => c.blob !== null);
 		// Head's versions and those forked from, in one go; one that can't be read is left out.
 		const wanted = todo.flatMap((c) => [c.blob, ...c.copies.map((f) => f.meta.blob)]);
 		const texts = await vaultHost(app, data).blobs(source.url, [...new Set(wanted)]);
-		for (const change of todo) {
+		const pages = todo.flatMap((c) => {
+			const text = texts.get(c.blob);
+			return text === undefined ? [] : [{ path: c.path, text }];
+		});
+		const asked = await checkBeforeCopy(app, 'Update', pages);
+		if (!asked) return settled;
+		skipped.push(...asked.skip);
+		for (const change of todo.filter((c) => !asked.skip.has(c.path))) {
 			const r = await updateCopies(app, source, head, change, texts, written);
 			if (forksSettled(r)) {
 				plugin.forkSettled(source.url, change.path);
@@ -161,8 +171,9 @@ export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head:
 		total.failed.push(errorText(e));
 	}
 	const { text, left } = forksUpdatedText(source.name, total);
+	const notUpdated = skipped.length ? `Not updated, as you chose: ${skipped.join(', ')}.` : null;
 	// With anything left over it stays until dismissed: it is the only record of it.
-	new Notice(text, left ? 0 : undefined);
+	new Notice([text, notUpdated].filter((l) => l !== null).join('\n'), left || notUpdated ? 0 : undefined);
 	if (written.length) void linkNew(app, written, { convert: true, match: false });
 	return settled;
 }

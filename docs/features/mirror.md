@@ -71,7 +71,8 @@ A notice line says how many were copied and updated; one left or failed makes it
 ## Update
 
 **Update** on a file, or **Update mirrors (n)**, overwrites with upstream at the head the check
-saw and rewrites `mirror_*`, then copies its attachments. No compare. Its mirrors are looked up again, so one moved by hand
+saw and rewrites `mirror_*`, then copies its attachments. The new versions are checked first
+([copy-safety.md](copy-safety.md)). No compare. Its mirrors are looked up again, so one moved by hand
 since the check is updated where it is.
 
 A mirror isn't overwritten unasked (`mirrorState()`) when it is edited
