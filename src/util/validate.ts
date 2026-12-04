@@ -22,3 +22,28 @@ export function repoPath(v: unknown): string | null {
 	if (!s) return null;
 	return s.split('/').some((p) => p === '.' || p === '..') ? null : s;
 }
+
+/**
+ * Whether a path from a repo's tree can name a file in it: no empty, `.`, `..` or `.git` part, and
+ * no backslash, which Obsidian's `normalizePath` turns into a slash. Git takes such a tree from a
+ * server without a word (`fetch.fsckObjects` is off by default), and a file at `../x` would be
+ * written outside the folder it is copied to.
+ */
+export function isRepoFilePath(path: string): boolean {
+	if (path.includes('\\')) return false;
+	return path.split('/').every((p) => p !== '' && p !== '.' && p !== '..' && p.toLowerCase() !== '.git');
+}
+
+/**
+ * Why the plugin won't write a copy at the vault path `path`, or `null` if it will: a path that
+ * leaves the vault, or one in the config folder `configDir` or any other hidden file or folder,
+ * which Obsidian neither shows nor knows is there.
+ */
+export function vaultPathProblem(path: string, configDir: string): string | null {
+	const parts = path.split('/');
+	if (parts.some((p) => p === '' || p === '.' || p === '..') || path.includes('\\')) return `${path} isn't a path in the vault.`;
+	const config = configDir.replace(/^\/+|\/+$/g, '');
+	if (config && (path === config || path.startsWith(`${config}/`))) return `${path} is in the vault's config folder.`;
+	if (parts.some((p) => p.startsWith('.'))) return `${path} is hidden, or in a hidden folder.`;
+	return null;
+}

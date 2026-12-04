@@ -67,8 +67,14 @@ export const MIRROR_KEYS = [
 	'mirror_date',
 ] as const;
 
+/**
+ * `fork_review: true`: the fork's text is wrapped for review (docs/features/copy-safety.md). Not
+ * provenance, so `writeForkMeta` doesn't write it: whoever writes the text wrapped sets it.
+ */
+export const REVIEW_KEY = 'fork_review';
+
 /** Every key the plugin writes into a fork or a mirror: none of them is the note's own text. */
-export const PROVENANCE_KEYS: readonly string[] = [...FORK_KEYS, ...MIRROR_KEYS];
+export const PROVENANCE_KEYS: readonly string[] = [...FORK_KEYS, REVIEW_KEY, ...MIRROR_KEYS];
 
 /** The provenance under `fork_*` or `mirror_*`, or `null` if it isn't valid: a remote or a repo, a path and a blob. */
 function readProvenance(fm: Record<string, unknown>, kind: 'fork' | 'mirror'): MirrorMeta | null {
@@ -161,4 +167,11 @@ export function setForkSeen(front: Record<string, unknown>, seen: string): void 
 /** Removes every `fork_*` key from `front` in place: the note is no longer a fork. */
 export function clearForkMeta(front: Record<string, unknown>): void {
 	for (const key of FORK_KEYS) delete front[key];
+	delete front[REVIEW_KEY];
+}
+
+/** Sets `fork_review` in `front` in place, or removes it: whether the text is wrapped for review. */
+export function setReview(front: Record<string, unknown>, wrapped: boolean): void {
+	if (wrapped) front[REVIEW_KEY] = true;
+	else delete front[REVIEW_KEY];
 }

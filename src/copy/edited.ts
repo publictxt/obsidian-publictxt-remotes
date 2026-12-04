@@ -3,6 +3,7 @@
 import { PROVENANCE_KEYS } from '../sources/fork-meta.ts';
 import { isRecord } from '../util/validate.ts';
 import { matchesExceptLinks } from './link-text.ts';
+import { unwrapBody } from './review.ts';
 
 /** A note taken apart: its front matter parsed (`null`: none) and the text after it. */
 export interface NoteParts {
@@ -16,14 +17,15 @@ export interface NoteParts {
  * rewrites the YAML when it adds the keys; the body without regard to blank lines at its start
  * or the kind of line ending, which the rewrite can also change. Links written differently
  * but showing the same words don't count: converting a fork's links is not an
- * edit, nor is Obsidian updating a link whose target moved.
+ * edit, nor is Obsidian updating a link whose target moved. Nor is wrapping it for review: a
+ * wrapped body is compared unwrapped.
  */
 export function isEdited(note: NoteParts, forked: NoteParts): boolean {
 	return !matchesExceptLinks(bodyOf(note), bodyOf(forked)) || !same(ownKeys(note.front), ownKeys(forked.front));
 }
 
 function bodyOf(n: NoteParts): string {
-	return n.body.replace(/\r\n/g, '\n').replace(/^\n+/, '');
+	return (unwrapBody(n.body) ?? n.body).replace(/\r\n/g, '\n').replace(/^\n+/, '');
 }
 
 function ownKeys(front: Record<string, unknown> | null): Record<string, unknown> {

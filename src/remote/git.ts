@@ -3,7 +3,7 @@
 // this module has no Node imports; src/remote/git-process.ts is the real one.
 
 import { isLocalRepo, localName } from '../sources/repo-url.ts';
-import { isSha } from '../util/validate.ts';
+import { isRepoFilePath, isSha } from '../util/validate.ts';
 import { parseBatch } from './cat-file.ts';
 import { RemoteError, type Change, type ChangeStatus, type DiffStat, type Head, type RemoteHost, type Tree } from './host.ts';
 
@@ -102,7 +102,10 @@ function sha(v: string, what: string): string {
 	throw new RemoteError('bad-input', `Not a ${what} SHA`);
 }
 
-/** Parses `git diff --name-status -z` output. */
+/**
+ * Parses `git diff --name-status -z` output. A path that can't name a file (`isRepoFilePath`) is
+ * left out: renamed from one, the file is added; renamed to one, the file it was is removed.
+ */
 export function parseNameStatus(out: string): Change[] {
 	const f = out.split('\0');
 	const changes: Change[] = [];
@@ -113,23 +116,31 @@ export function parseNameStatus(out: string): Change[] {
 		if (code[0] === 'R' || code[0] === 'C') {
 			const from = f[i++] ?? '';
 			const path = f[i++] ?? '';
-			if (status) changes.push({ path, status, from: status === 'renamed' ? from : null });
+			if (!status) continue;
+			const renamed = status === 'renamed';
+			const [fromOk, toOk] = [isRepoFilePath(from), isRepoFilePath(path)];
+			if (toOk) changes.push(renamed && fromOk ? { path, status, from } : { path, status: renamed ? 'added' : status, from: null });
+			else if (renamed && fromOk) changes.push({ path: from, status: 'removed', from: null });
 		} else {
 			const path = f[i++] ?? '';
-			if (status) changes.push({ path, status, from: null });
+			if (status && isRepoFilePath(path)) changes.push({ path, status, from: null });
 		}
 	}
 	return changes;
 }
 
-/** Parses `git ls-tree -r -z` output: blobs only (submodules skipped). */
+/**
+ * Parses `git ls-tree -r -z` output: blobs only (submodules skipped), and only at paths that can
+ * name a file (`isRepoFilePath`): a tree can hold `..`, and nothing upstream is let out of its folder.
+ */
 export function parseLsTree(out: string): Map<string, string> {
 	const files = new Map<string, string>();
 	for (const line of out.split('\0')) {
 		const tab = line.indexOf('\t');
 		if (tab < 0) continue;
 		const [, type, id] = line.slice(0, tab).split(' ');
-		if (type === 'blob' && id) files.set(line.slice(tab + 1), id);
+		const path = line.slice(tab + 1);
+		if (type === 'blob' && id && isRepoFilePath(path)) files.set(path, id);
 	}
 	return files;
 }

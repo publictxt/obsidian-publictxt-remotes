@@ -1,20 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alongsidePath, changedText, editedText, forksSettled, forksUpdatedText, noForksUpdated, readCompare, updatedMeta, type Compare, type ForksUpdated } from '../src/fork/update.ts';
+import { alongsidePath, forksSettled, forksUpdatedText, noForksUpdated, updatedMeta, type ForksUpdated } from '../src/fork/update.ts';
 import type { ForkMeta } from '../src/sources/fork-meta.ts';
 
 const sha = (c: string) => c.repeat(40);
 const META: ForkMeta = { remote: 'a-b', repo: 'https://github.com/a/b', path: 'wiki/a.md', blob: sha('1'), branch: 'main', commit: sha('2'), date: '2026-11-01T10:00:00+02:00', seen: sha('3') };
-
-test('readCompare: a whole compare, or nothing', () => {
-	const c: Compare = { source: 'local:notes', path: 'wiki/a.md', blob: sha('1'), branch: 'main', commit: sha('2'), note: 'forks/a.md' };
-	assert.deepEqual(readCompare({ ...c, extra: 1 }), c);
-	assert.equal(readCompare(null), null);
-	assert.equal(readCompare({}), null);
-	assert.equal(readCompare({ ...c, blob: 'abc' }), null);
-	assert.equal(readCompare({ ...c, path: '../a.md' }), null);
-	assert.equal(readCompare({ ...c, note: '' }), null);
-});
 
 test('alongsidePath: (up-nn) beside the note, the first free, never stacked', () => {
 	const none = () => false;
@@ -32,16 +22,6 @@ test('updatedMeta: the source and path stay; branch, commit, blob and date are n
 	const m = updatedMeta(META, { branch: 'next', commit: sha('5') }, sha('4'), new Date('2026-11-11T08:00:00Z'));
 	assert.deepEqual({ ...m, date: null }, { ...META, branch: 'next', commit: sha('5'), blob: sha('4'), date: null, seen: null });
 	assert.match(m.date ?? '', /^2026-11-11T/);
-});
-
-test('the header\'s sentences', () => {
-	assert.equal(changedText({ added: 12, removed: 3 }), '12 lines added, 3 removed since you forked.');
-	assert.equal(changedText({ added: 1, removed: 0 }), '1 line added, 0 removed since you forked.');
-	assert.equal(changedText({ added: 0, removed: 0 }), 'No lines changed since you forked.');
-	assert.match(changedText(null), /^Can't tell what changed/);
-	assert.equal(editedText(true), 'Your copy is edited.');
-	assert.equal(editedText(false), 'Your copy is as you forked it.');
-	assert.match(editedText(null), /^Can't tell/);
 });
 
 const forksResult = (over: Partial<ForksUpdated>): ForksUpdated => ({ ...noForksUpdated(), ...over });

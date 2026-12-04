@@ -21,18 +21,31 @@ that aren't in the vault don't show, and web images are links ([Safety](#safety)
 
 ## View
 
-Header: remote name · branch · path, and whether it is mirrored already ("Mirrored at …") or
-forked ("Forked n times"), from the metadata cache. Then:
+Header: remote name · branch · path, and whether it is mirrored already ("Mirrored at …", ", this
+version" when it is) or forked ("Forked n times", ", the latest from this version"), from the
+metadata cache. Then:
 
-- **Mirror**: as **Mirror** in the check view ([mirror.md](mirror.md)), at the preview's head.
+- **Mirror**, when it isn't mirrored: as **Mirror** in the check view ([mirror.md](mirror.md)), at
+  the preview's head.
+- **Update**, when it is mirrored at another version: as **Update** in the check view, to this
+  version.
 - **Fork**: the fork modal ([fork.md](fork.md)). A mirrored file's mirror moves, as in the check
   view.
+- **Compare**, when the latest fork isn't settled for this version: the compare
+  ([compare.md](compare.md)) of this version with it. As everywhere: the copy
+  where it is open, or in this pane, and the Upstream view, showing this same version, in a group
+  to its right.
+- **Compare mirror**, when it is mirrored at another version: the same, with the mirror; then the
+  fork's is **Compare fork**.
+
+None of them asks about content that runs ([copy-safety.md](copy-safety.md)): the alert was on
+screen.
 - **Show source** / **Show rendered**: the text as it is, front matter included.
   Rendered, it is made safe first ([Safety](#safety)).
 
 Rendered, front matter is left out and links resolve from the path its mirror has or would have,
-so links to mirrored pages work. The tab closes once **Mirror** has run (its notice says how it
-went) or a fork is written; cancelling the fork modal leaves it open.
+so links to mirrored pages work. The tab closes once **Mirror** or **Update** has run (its notice
+says how it went) or a fork is written; cancelling the fork modal leaves it open.
 
 ## Safety
 
@@ -82,5 +95,5 @@ fetched whole: its size isn't known before.
 
 ## Code
 
-Pure: `src/preview/preview.ts`, `safe.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
+Pure: `src/preview/preview.ts`, `src/copy/safe.ts` (shared with copying). Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
 row link in `src/ui/file-rows.ts`. Command: `src/fork/command.ts`.

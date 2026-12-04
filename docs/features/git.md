@@ -26,14 +26,18 @@ re-set before each fetch (`remote set-url`), so a moved folder is followed. No f
 |---|---|
 | (first use) | `clone --bare --filter=blob:none`; `remote.origin.fetch = +refs/heads/*:refs/heads/*` |
 | `head` | No `branch`: `ls-remote --symref origin HEAD` for the default. `fetch --prune` unless the commit is already here; `rev-parse` commit and tree |
-| `tree` | `ls-tree -r -z` of a tree or a commit, blobs only (submodules skipped). Never fetches: one the clone lacks is an error |
-| `changes` | `null` if `base` is unknown or not an ancestor (`cat-file -e`, `merge-base --is-ancestor`); else `diff --name-status -z -M` |
+| `tree` | `ls-tree -r -z` of a tree or a commit, blobs only (submodules skipped), at paths that can name a file (`isRepoFilePath()`). Never fetches: one the clone lacks is an error |
+| `changes` | `null` if `base` is unknown or not an ancestor (`cat-file -e`, `merge-base --is-ancestor`); else `diff --name-status -z -M`, paths as `tree`: renamed from a path left out, added; renamed to one, removed |
 | `blob` | `cat-file blob`, fetched on demand |
 | `bytes` | `cat-file blob` read as binary, fetched on demand: an attachment |
 | `has` | `cat-file --batch-check`: the blobs the clone holds. Never fetches, so one held was read from upstream once |
 | `blobs` | `cat-file --batch` of what is here, then one `fetch` (200 blobs at a time) and another `cat-file` for the rest. What can't be got is left out |
 | `prefetch` | Several blobs in one `fetch` before a multi-file fork; failure is ignored |
 | `diffStat` | `diff --numstat <from> <to>`; `null` if git fails or the diff is binary |
+
+Git takes a tree with a `..`, `.git` or empty part from any server (`fetch.fsckObjects` is off by
+default), and a backslash is a slash once `normalizePath` has it. A file at such a path is left out
+of `tree` and `changes`, so nothing upstream names a file outside the folder it is copied to.
 
 `RemoteError` kinds: `no-git` (git won't start), `git` (a command failed), `not-found` (branch
 or folder missing), `bad-input` (not a canonical URL or SHA; snapshot refusals).

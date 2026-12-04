@@ -7,6 +7,7 @@ import type { MirrorChange } from '../check/check.ts';
 import { attachmentsText, noAttachments, troubled, type AttachmentsCopied } from '../copy/attachments.ts';
 import { copiesOf, isFrom } from '../copy/copy.ts';
 import type { NoteParts } from '../copy/edited.ts';
+import { checkBeforeCopy } from '../copy/risk-run.ts';
 import { noteParts, overwriteWithProvenance } from '../copy/run.ts';
 import type { Head, RemoteHost } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
@@ -123,10 +124,21 @@ function settle(plugin: PublicTxtPlugin, source: MirrorSource, results: readonly
 	return gone;
 }
 
-/** Updates one upstream file's mirrors from the last check's head. One that was edited, or may have been, is overwritten only after asking. */
-export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, change: MirrorChange): Promise<void> {
+/**
+ * Updates one upstream file's mirrors from `head` (the last check's, or a preview's). The new
+ * version is checked first, and asked about if it holds content that runs, unless `checked`: its
+ * alert was on screen. One that was edited, or may have been, is overwritten only after asking.
+ */
+export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, change: MirrorChange, checked = false): Promise<void> {
 	const { app } = plugin;
 	if (!isNewVersion(change)) return;
+	try {
+		const text = await upstream(plugin, source, head).host.blob(source.url, change.blob);
+		if (!(await checkBeforeCopy(app, 'Update', [{ path: change.path, text }], { checked }))) return;
+	} catch (e) {
+		new Notice(errorText(e));
+		return;
+	}
 	const update = async (agreed: ReadonlySet<string>): Promise<void> => {
 		try {
 			const up = upstream(plugin, source, head);
@@ -147,13 +159,25 @@ export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource
 	await update(new Set());
 }
 
-/** Updates every mirror the last check found changed upstream. Those edited, or that may have been, are left, and named. */
+/**
+ * Updates every mirror the last check found changed upstream. The new versions are checked first,
+ * and asked about once. Those edited, or that may have been, are left, and named; so are those the
+ * user left out, which stay listed.
+ */
 export async function updateMirrors(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, changes: readonly MirrorChange[]): Promise<void> {
 	try {
 		const up = upstream(plugin, source, head);
 		const written: { path: string; text: string }[] = [];
-		const todo = changes.filter(isNewVersion);
-		if (todo.length > 1) await up.host.prefetch?.(source.url, todo.map((c) => c.blob));
+		const versions = changes.filter(isNewVersion);
+		// One fetch for them all; one that can't be read fails as it is updated.
+		const texts = await up.host.blobs(source.url, [...new Set(versions.map((c) => c.blob))]);
+		const pages = versions.flatMap((c) => {
+			const text = texts.get(c.blob);
+			return text === undefined ? [] : [{ path: c.path, text }];
+		});
+		const asked = await checkBeforeCopy(plugin.app, 'Update', pages);
+		if (!asked) return;
+		const todo = versions.filter((c) => !asked.skip.has(c.path));
 		const results: [string, MirrorsUpdated][] = [];
 		const total = noneUpdated();
 		for (const change of todo) {
@@ -163,8 +187,9 @@ export async function updateMirrors(plugin: PublicTxtPlugin, source: MirrorSourc
 		}
 		const { text, left } = allUpdatedText(source.name, total, settle(plugin, source, results));
 		const att = await attachmentsOfUpdated(up, written);
+		const skipped = asked.skip.size ? `Not updated, as you chose: ${[...asked.skip].join(', ')}.` : null;
 		// With anything left over it stays until dismissed: it is the only record of it.
-		new Notice([text, ...attachmentsText(att)].join('\n'), left || troubled(att) ? 0 : undefined);
+		new Notice([text, skipped, ...attachmentsText(att)].filter((l) => l !== null).join('\n'), left || skipped || troubled(att) ? 0 : undefined);
 	} catch (e) {
 		new Notice(errorText(e));
 	}

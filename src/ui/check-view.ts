@@ -292,7 +292,7 @@ export class CheckView extends ItemView {
 
 	private mirror(url: string, paths: readonly string[], done?: () => void): void {
 		const source = this.forkSource(url);
-		if (source) void mirrorFiles(this.plugin, source.from, paths, done);
+		if (source) void mirrorFiles(this.plugin, source.from, paths, { done });
 	}
 
 	/** Mirrors the ticked files, then clears the ticks. */

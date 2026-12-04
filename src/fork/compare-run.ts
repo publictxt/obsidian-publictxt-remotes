@@ -1,7 +1,7 @@
-// Opening a compare (docs/features/fork-update.md): a fork note, and beside it the Upstream view
-// with the file as it is upstream now.
+// Comparing a fork with upstream (docs/features/compare.md): from the check view, and the
+// "Compare this fork with upstream" command.
 
-import { App, Notice, type WorkspaceLeaf } from 'obsidian';
+import { App, Notice } from 'obsidian';
 import type { ForkChange } from '../check/check.ts';
 import { isFrom } from '../copy/copy.ts';
 import type { Head } from '../remote/host.ts';
@@ -9,32 +9,7 @@ import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { readForkMeta } from '../sources/fork-meta.ts';
 import { scanFollows } from '../sources/follows.ts';
 import type { PublicTxtData } from '../sources/schema.ts';
-import type { Compare } from './update.ts';
-
-export const VIEW_TYPE_UPSTREAM = 'publictxt-upstream';
-
-/** The pane showing the note at `path`, if one does. By its state, so a tab not yet drawn counts. */
-export function leafShowing(app: App, path: string): WorkspaceLeaf | null {
-	return app.workspace.getLeavesOfType('markdown').find((l) => l.getViewState().state?.file === path) ?? null;
-}
-
-/** Shows the note of `c` and, in a pane to its right, the upstream file. One Upstream pane is reused. */
-export async function openCompare(app: App, c: Compare): Promise<void> {
-	const { workspace } = app;
-	const file = app.vault.getFileByPath(c.note);
-	if (!file) {
-		new Notice(`${c.note} is gone.`);
-		return;
-	}
-	let left = leafShowing(app, c.note);
-	if (!left) {
-		left = workspace.getLeaf(false);
-		await left.openFile(file);
-	}
-	const right = workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? workspace.createLeafBySplit(left, 'vertical');
-	await right.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
-	await workspace.revealLeaf(right);
-}
+import { openCompare } from '../compare/run.ts';
 
 /** Compares a changed upstream file, as a check at `head` found it, with its latest copy. */
 export async function compareChange(app: App, url: string, head: Head, change: ForkChange): Promise<void> {
