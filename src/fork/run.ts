@@ -4,7 +4,10 @@ import { App, normalizePath, Notice, TFile } from 'obsidian';
 import { attachmentsText, noAttachments, troubled, type AttachmentsCopied } from '../copy/attachments.ts';
 import { copiesOf, firstByPath, inPathOrder, isCopyable, type CopySource } from '../copy/copy.ts';
 import { splitLink } from '../copy/link-text.ts';
+import { webText } from '../copy/risk.ts';
+import { checkBeforeCopy, type CopyPlan } from '../copy/risk-run.ts';
 import { noteParts, writeWithProvenance } from '../copy/run.ts';
+import { openPreview } from '../preview/run.ts';
 import type PublicTxtPlugin from '../main.ts';
 import { forkedMeta, mirrorFolderOf } from '../mirror/mirror.ts';
 import { scanForks, scanMirrors } from '../sources/forks.ts';
@@ -23,10 +26,11 @@ import { linkNew, type LinkWork } from '../links/run.ts';
  * Forks `paths` from a source: asks where they go (`ForkModal`), then writes them, with the
  * attachments beside each upstream. A file the vault mirrors isn't fetched: its mirror moves
  * there and becomes the fork. One file ends with its note open, and a failure shows in the modal.
- * Several are each tried, and one notice says how it went. `done` runs once anything may have been written; not when the user cancels.
- * `chosen`: the mirror to fork, for a file mirrored more than once; else the first by path.
+ * Several are each tried, and one notice says how it went. Pages read from the source are read
+ * once the modal is answered, and checked: if any holds content that runs, the user is asked once
+ * (`checkBeforeCopy`). Mirrors forked aren't: they are in the vault already.
  */
-export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths: readonly string[], { done, chosen }: { done?: () => void; chosen?: Mirror } = {}): Promise<void> {
+export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths: readonly string[], { done, chosen, checked }: ForkOptions = {}): Promise<void> {
 	const { app, data } = plugin;
 	try {
 		const host = vaultHost(app, data);
@@ -55,14 +59,33 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 
 		const moved: string[] = [];
 		const forked: ForkedNote[] = [];
+		let texts = new Map<string, string>();
 		const one = async (fork: PlannedFork): Promise<TFile> => {
 			const mirror = mirrors.get(fork.path);
-			const { file, text } = mirror ? await forkMirror(app, mirror, normalizePath(fork.to)) : await forkTo(app, host, from, files, fork);
+			const { file, text } = mirror ? await forkMirror(app, mirror, normalizePath(fork.to)) : await forkTo(app, from, files, texts, fork);
 			if (mirror) moved.push(fork.path);
 			forked.push({ path: fork.path, text, to: file.path, mirrored: mirror !== undefined });
 			return file;
 		};
-		const submit = async (plan: readonly PlannedFork[], work: LinkWork): Promise<string | null> => {
+		const submit = async (chosenPlan: readonly PlannedFork[], work: LinkWork): Promise<string | null> => {
+			let asked: CopyPlan;
+			let previewing = false;
+			try {
+				texts = await readFresh(host, from, files, chosenPlan.filter((f) => !mirrors.has(f.path)));
+				const pages = [...chosenPlan].flatMap((f) => {
+					const text = textOf(files, texts, f.path);
+					return mirrors.has(f.path) || text === undefined ? [] : [{ path: f.path, text }];
+				});
+				const preview = from.head ? (path: string) => ((previewing = true), void openPreview(app, data, from, path)) : undefined;
+				const a = await checkBeforeCopy(app, 'Fork', pages, { checked, preview });
+				// Previewing, the modal closes: the user forks from the preview.
+				if (!a) return previewing ? null : 'Nothing was forked.';
+				asked = a;
+			} catch (e) {
+				return errorText(e);
+			}
+			const plan = chosenPlan.filter((f) => !asked.skip.has(f.path));
+			if (!plan.length) return 'Nothing was forked.';
 			const [single] = plan;
 			let written: TFile[];
 			let told: { text: string; sticky: boolean };
@@ -72,7 +95,7 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 					const mirror = mirrored.get(single.path);
 					written = [file];
 					told = { text: mirror === undefined || mirror === file.path ? `Forked ${single.path} to ${file.path}.` : `Forked ${single.path}: its mirror moved to ${file.path}.`, sticky: false };
-				} else ({ written, told } = await forkSeveral(host, from, files, plan, one));
+				} else ({ written, told } = await forkSeveral(from, plan, one));
 			} catch (e) {
 				// A mirror may have moved before its keys failed to change: it is where it is now.
 				return errorText(e);
@@ -81,7 +104,9 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 			plugin.mirrorsNow(from.url, { drop: moved });
 			done?.();
 			const att = await forkAttachments(app, host, from, files, mirrorFolderOf(data.communityFolder, from.folder, from.name), forked);
-			new Notice([told.text, ...attachmentsText(att)].join('\n'), told.sticky || troubled(att) ? 0 : undefined);
+			const skipped = asked.skip.size ? `Not forked, as you chose: ${[...asked.skip].join(', ')}.` : null;
+			const web = webText(asked.web.filter((p) => forked.some((f) => f.path === p)));
+			new Notice([told.text, skipped, web, ...attachmentsText(att)].filter((l) => l !== null).join('\n'), told.sticky || troubled(att) ? 0 : undefined);
 			// Opened once its attachments are there, so they show.
 			if (plan.length === 1 && written[0]) await app.workspace.getLeaf(false).openFile(written[0]);
 			void linkNew(app, written, work);
@@ -102,13 +127,32 @@ async function forkAttachments(app: App, host: RemoteHost, from: CopySource, fil
 	}
 }
 
+/** How `startFork` is called. */
+export interface ForkOptions {
+	/** Runs once anything may have been written; not when the user cancels. */
+	done?: () => void;
+	/** The mirror to fork, for a file mirrored more than once; else the first by path. */
+	chosen?: Mirror;
+	/** The pages were checked already, where their alert was on screen: nothing is asked. */
+	checked?: boolean;
+}
+
+/** The text of the forks to be read from the source, by blob: one fetch for them all. One that can't be read is left out. */
+async function readFresh(host: RemoteHost, from: CopySource, files: Tree['files'], plan: readonly PlannedFork[]): Promise<Map<string, string>> {
+	const blobs = plan.map((f) => files.get(f.path)).filter((b): b is string => b !== undefined);
+	return blobs.length ? host.blobs(from.url, [...new Set(blobs)]) : new Map();
+}
+
+/** The text read for the upstream file `path`, if it was. */
+function textOf(files: Tree['files'], texts: ReadonlyMap<string, string>, path: string): string | undefined {
+	const blob = files.get(path);
+	return blob === undefined ? undefined : texts.get(blob);
+}
+
 /** Forks each file in turn, going on past one that fails. Returns the notes written, and how it went. */
-async function forkSeveral(host: RemoteHost, from: CopySource, files: Tree['files'], plan: readonly PlannedFork[], one: (fork: PlannedFork) => Promise<TFile>): Promise<{ written: TFile[]; told: { text: string; sticky: boolean } }> {
+async function forkSeveral(from: CopySource, plan: readonly PlannedFork[], one: (fork: PlannedFork) => Promise<TFile>): Promise<{ written: TFile[]; told: { text: string; sticky: boolean } }> {
 	const failed: string[] = [];
 	const written: TFile[] = [];
-	// One fetch for them all, not one each. A mirrored file has no blob to fetch: it isn't read from the source.
-	const blobs = plan.map((f) => files.get(f.path)).filter((b): b is string => b !== undefined);
-	if (blobs.length) await host.prefetch?.(from.url, blobs);
 	for (const fork of plan) {
 		try {
 			written.push(await one(fork));
@@ -122,11 +166,12 @@ async function forkSeveral(host: RemoteHost, from: CopySource, files: Tree['file
 	return { written, told: { text: [`Forked ${forked} of ${plan.length} files from ${from.name}. Not forked:`, ...failed].join('\n'), sticky: true } };
 }
 
-/** Fetches the file at the source's head and writes it to its planned vault path as a fork. Gives the note and upstream's text. */
-async function forkTo(app: App, host: RemoteHost, from: CopySource, files: Tree['files'], fork: PlannedFork): Promise<{ file: TFile; text: string }> {
+/** Writes the file as read at the source's head to its planned vault path as a fork. Gives the note and upstream's text. */
+async function forkTo(app: App, from: CopySource, files: Tree['files'], texts: ReadonlyMap<string, string>, fork: PlannedFork): Promise<{ file: TFile; text: string }> {
 	const blob = files.get(fork.path);
 	if (!from.head || !blob) throw new Error(`Not in ${from.head?.branch ?? from.name} any more.`);
-	const text = await host.blob(from.url, blob);
+	const text = texts.get(blob);
+	if (text === undefined) throw new Error(`It can't be read from ${from.name}.`);
 	return { file: await writeFork(app, normalizePath(fork.to), text, newForkMeta(from, fork.path, from.head, blob, new Date())), text };
 }
 

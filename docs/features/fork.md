@@ -69,8 +69,9 @@ overwritten.
 
 ## Writing
 
-Per unmirrored file: fetch blob, create note, add keys (`processFrontMatter`). Invalid upstream
-YAML is refused before writing.
+Per unmirrored file: fetch blob, create note, add keys (`processFrontMatter`). The blobs are all
+read once the modal is answered, and checked before any is written ([copy-safety.md](copy-safety.md)).
+Invalid upstream YAML is refused before writing.
 
 - One file: notice, the note opens. Failure shows in the modal, which stays open.
 - Several: each in turn, continuing past failures; one notice (sticky if any failed); nothing

@@ -29,7 +29,7 @@ pick file). Markdown only; its attachments come with it ([Attachments](#attachme
 - Already mirrored anywhere: left alone, but gets any attachments it lacks, from the version it
   holds. So mirroring again brings a mirror's attachments.
 - Its place taken by something else: skipped, reported.
-- Otherwise: blob fetched, note created, `mirror_*` keys added. Upstream front matter that isn't
+- Otherwise: blob fetched, checked ([copy-safety.md](copy-safety.md)), note created, `mirror_*` keys added. Upstream front matter that isn't
   valid YAML is refused before writing.
 
 One notice (sticky on failure); the note isn't opened.

@@ -55,8 +55,8 @@ export class PreviewView extends FileView<Preview, PreviewInfo> {
 	}
 
 	protected act(action: string, p: Preview, info: PreviewInfo): void {
-		if (action === 'mirror') void this.run(() => mirrorFiles(this.plugin, info.from, [p.path]));
+		if (action === 'mirror') void this.run(() => mirrorFiles(this.plugin, info.from, [p.path], { checked: true }));
 		// The fork modal decides: the pane closes once a fork is written, not when it is cancelled.
-		else if (action === 'fork') void startFork(this.plugin, info.from, [p.path], { done: () => this.leaf.detach() });
+		else if (action === 'fork') void startFork(this.plugin, info.from, [p.path], { done: () => this.leaf.detach(), checked: true });
 	}
 }
