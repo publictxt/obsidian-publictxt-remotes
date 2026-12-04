@@ -69,6 +69,16 @@ test('folders trimmed of slashes; clonesFolder and gitPath never empty', () => {
 	assert.equal(normalizeData({ clonesFolder: 'x/clones/' }).clonesFolder, 'x/clones');
 });
 
+test('a folder that isn\'t a vault folder takes the default: nothing goes outside the vault', () => {
+	const d = normalizeData({ communityFolder: '../..', forkFolder: 'a/../../b', clonesFolder: '..\\..\\x' });
+	assert.equal(d.communityFolder, 'community');
+	assert.equal(d.forkFolder, '');
+	assert.equal(d.clonesFolder, '.clones');
+	assert.equal(normalizeData({ clonesFolder: './x' }).clonesFolder, '.clones');
+	assert.equal(normalizeSource({ url: 'https://github.com/a/b', folder: '../../outside' })?.folder, null);
+	assert.equal(normalizeSource({ url: 'https://github.com/a/b', folder: 'a//b' })?.folder, null);
+});
+
 test('checkFrom: local or remote, only for a name with a folder here', () => {
 	const d = normalizeData({ localPaths: { a: '/a', b: '/b', c: '/c' }, checkFrom: { a: 'remote', b: 'local', c: 'network', gone: 'remote' } });
 	assert.deepEqual(d.checkFrom, { a: 'remote', b: 'local' });

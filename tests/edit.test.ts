@@ -90,6 +90,8 @@ test('add: at least one of URL and path, each in its own field', () => {
 	assert.match(error({ url: 'nope', path: '/home/me/notes' }), /^Repo URL: use/);
 	assert.match(error({ path: 'https://github.com/a/b' }), /^Local path: that's a repo URL/);
 	assert.match(error({ path: 'notes' }), /^Local path: enter a folder/);
+	assert.match(error({ url: 'https://github.com/a/b', folder: '../..' }), /^Mirror folder: enter a vault folder/);
+	assert.match(error({ url: 'https://github.com/a/b', folder: 'a\\..\\b' }), /^Mirror folder: enter a vault folder/);
 	assert.equal(ok(checkAdd([], form({ url: 'https://github.com/a/b', path: '/home/me/notes' }))).name, 'a-b');
 	assert.equal(ok(checkAdd([], form({ url: ' ', path: '/home/me/notes' }))).source.url, 'local:notes');
 });

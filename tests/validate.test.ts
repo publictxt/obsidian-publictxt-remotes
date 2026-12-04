@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isRepoFilePath, vaultPathProblem } from '../src/util/validate.ts';
+import { isRepoFilePath, vaultFolderInput, vaultPathProblem } from '../src/util/validate.ts';
 
 /** A config folder as `Vault#configDir` gives it: any name the user chose. */
 const CONFIG = '.vault-config';
@@ -10,6 +10,15 @@ test('isRepoFilePath: no empty, ., .. or .git part, and no backslash', () => {
 	for (const bad of ['', '../x.png', 'a/../../x', './a', 'a//b', '/a', 'a/', '.git/config', 'a/.GIT/hooks/x', '..\\x.png', 'a\\b']) {
 		assert.equal(isRepoFilePath(bad), false, bad);
 	}
+});
+
+test('vaultFolderInput: spaces and end slashes dropped, \'\' the root; no empty, . or .. part, no backslash', () => {
+	assert.equal(vaultFolderInput(' /notes/forks/ '), 'notes/forks');
+	assert.equal(vaultFolderInput(''), '');
+	assert.equal(vaultFolderInput('//'), '');
+	assert.equal(vaultFolderInput('.clones'), '.clones');
+	assert.equal(vaultFolderInput('a..b/c'), 'a..b/c');
+	for (const bad of ['..', '../x', 'a/../b', 'a/./b', 'a//b', '..\\x', 'a\\b']) assert.equal(vaultFolderInput(bad), null, bad);
 });
 
 test('vaultPathProblem: inside the vault, outside hidden folders and the config folder', () => {

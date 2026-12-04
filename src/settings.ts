@@ -14,6 +14,7 @@ import { errorText } from './remote/vault-host.ts';
 import { SourceModal } from './ui/source-modal.ts';
 import { mirrorFolderOf } from './mirror/mirror.ts';
 import { comboText } from './tags/combo.ts';
+import { vaultFolderInput } from './util/validate.ts';
 
 type TextField = 'communityFolder' | 'forkFolder' | 'clonesFolder' | 'gitPath';
 type ToggleField = 'matchFolders' | 'listMirrors' | 'listForks';
@@ -191,21 +192,27 @@ export class PublicTxtSettingTab extends PluginSettingTab {
 
 	/**
 	 * A text setting bound to one field. The input keeps what was typed; the saved value is
-	 * normalized. `vaultFolder`: the field offers the vault's folders to pick from.
+	 * normalized. A folder that isn't a vault folder (`vaultFolderInput`) isn't saved, and the
+	 * setting says so. `suggest`: the field offers the vault's folders to pick from.
 	 */
-	private text(field: TextField, name: string, desc: string, vaultFolder = false, placeholder: string = DEFAULT_DATA[field]): void {
-		new Setting(this.containerEl)
-			.setName(name)
-			.setDesc(desc)
-			.addText((t) => {
-				if (vaultFolder) suggestFolders(this.app, t.inputEl);
-				t.setPlaceholder(placeholder)
-					.setValue(this.plugin.data[field])
-					.onChange((value) => {
-						const next: PublicTxtData = { ...this.plugin.data, [field]: value };
-						this.plugin.saveSoon(next);
-					});
-			});
+	private text(field: TextField, name: string, desc: string, suggest = false, placeholder: string = DEFAULT_DATA[field]): void {
+		const setting = new Setting(this.containerEl).setName(name).setDesc(desc);
+		let error: HTMLElement | null = null;
+		setting.addText((t) => {
+			if (suggest) suggestFolders(this.app, t.inputEl);
+			t.setPlaceholder(placeholder)
+				.setValue(this.plugin.data[field])
+				.onChange((value) => {
+					error?.remove();
+					error = null;
+					if (field !== 'gitPath' && vaultFolderInput(value) === null) {
+						error = setting.descEl.createDiv({ cls: 'publictxt-error', text: 'Not saved: enter a vault folder, like notes/forks.' });
+						return;
+					}
+					const next: PublicTxtData = { ...this.plugin.data, [field]: value };
+					this.plugin.saveSoon(next);
+				});
+		});
 	}
 }
 
