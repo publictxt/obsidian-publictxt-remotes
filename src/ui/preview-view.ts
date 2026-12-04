@@ -51,7 +51,8 @@ export class PreviewView extends FileView<Preview, PreviewInfo> {
 		if (!mirror) row.createEl('button', { text: 'Mirror', attr: { 'data-action': 'mirror', 'aria-label': `Copy ${p.path} into the community folder, as upstream's` } });
 		else if (mirror.meta.blob !== p.blob) row.createEl('button', { text: 'Update', attr: { 'data-action': 'update', 'aria-label': `Overwrite the mirror, ${mirror.path}, with this version` } });
 		row.createEl('button', { text: 'Fork', attr: { 'data-action': 'fork', 'aria-label': `Fork ${p.path} into your notes` } });
-		if (latest && !isSettled(latest.meta, p.blob)) row.createEl('button', { text: 'Compare', attr: { 'data-action': 'compare', 'aria-label': `Show this version beside your latest fork, ${latest.path}` } });
+		if (mirror && mirror.meta.blob !== p.blob) row.createEl('button', { text: 'Compare mirror', attr: { 'data-action': 'compare-mirror', 'aria-label': `Show this version beside the mirror, ${mirror.path}` } });
+		if (latest && !isSettled(latest.meta, p.blob)) row.createEl('button', { text: mirror ? 'Compare fork' : 'Compare', attr: { 'data-action': 'compare', 'aria-label': `Show this version beside your latest fork, ${latest.path}` } });
 	}
 
 	/** The copies of the file already in the vault, from the metadata cache: no git. */
@@ -70,6 +71,7 @@ export class PreviewView extends FileView<Preview, PreviewInfo> {
 		else if (action === 'fork') void startFork(this.plugin, info.from, [p.path], { done: () => this.leaf.detach(), checked: true });
 		// The compare shows this same version, beside the note. Not `run`: the note may open in this pane.
 		else if (action === 'compare' && latest) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: latest.path });
+		else if (action === 'compare-mirror' && mirror) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: mirror.path });
 	}
 }
 

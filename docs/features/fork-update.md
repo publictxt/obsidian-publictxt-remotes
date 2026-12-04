@@ -5,8 +5,8 @@ off. No merge.
 
 ## Compare
 
-**Compare** (check view: the latest copy, at the check's head; Preview view: the latest copy, at
-the preview's head) or **Compare this fork with
+**Compare** (check view: the latest copy, at the check's head; Preview view: the latest copy, or
+the mirror with **Compare mirror**, at the preview's head) or **Compare this fork with
 upstream** (active note; reads head itself; "Nothing new upstream." only when `fork_blob` is
 head's blob, so a version merely seen is still compared). Opens the note with the **Upstream**
 view (`publictxt-upstream`) to its right, read-only; one Upstream pane is reused.
@@ -25,6 +25,11 @@ differs, `fork_*` and `mirror_*` aside (parsed, because Obsidian rewrites the YA
 
 Below the header: upstream rendered, front matter hidden; **Show source** toggles raw text.
 Rendered safely, with alerts, and cut when too long, as a preview is ([preview.md](preview.md#safety)).
+
+**A mirror** compared: the same header, said of the mirror ("since you mirrored", "Your mirror is
+as you mirrored it"), and one action, **Update**: as **Update** in the check view
+([mirror.md](mirror.md#update)), to this version, not asked about content that runs (the alert was
+on screen), asked when edited. A mirror is upstream's: nothing to write alongside or keep.
 
 ## Actions
 

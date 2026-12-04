@@ -30,7 +30,7 @@
 | copy | A fork or mirror; for forks, one of the notes from one upstream file |
 | latest | The copy with the newest `fork_date`: the one compared |
 | settled | A copy needing nothing for an upstream blob: its `fork_blob` or `fork_seen` is it |
-| compare | A fork beside the Upstream view |
+| compare | A fork, or a mirror, beside the Upstream view |
 | preview | An upstream page shown read-only in the Preview view, before it is copied |
 | community folder | Holds each source's **mirror folder** (`communityFolder`; the source's `folder`, else its remote name) |
 | fork folder | Default fork destination (`forkFolder`) |

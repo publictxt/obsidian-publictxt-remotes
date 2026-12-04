@@ -33,8 +33,9 @@ metadata cache. Then:
   view.
 - **Compare**, when the latest fork isn't settled for this version: the compare
   ([fork-update.md](fork-update.md#compare)) of this version with it. The note opens in the most
-  recent pane, which may be this one. Mirrors have **Update** instead: the Upstream view is for
-  forks, and a mirror has nothing to keep.
+  recent pane, which may be this one.
+- **Compare mirror**, when it is mirrored at another version: the same, with the mirror; then the
+  fork's is **Compare fork**.
 
 None of them asks about content that runs ([copy-safety.md](copy-safety.md)): the alert was on
 screen.

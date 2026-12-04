@@ -42,6 +42,9 @@ test('the header\'s sentences', () => {
 	assert.equal(editedText(true), 'Your copy is edited.');
 	assert.equal(editedText(false), 'Your copy is as you forked it.');
 	assert.match(editedText(null), /^Can't tell/);
+	assert.equal(changedText({ added: 2, removed: 1 }, true), '2 lines added, 1 removed since you mirrored.');
+	assert.equal(editedText(false, true), 'Your mirror is as you mirrored it.');
+	assert.equal(editedText(true, true), 'Your mirror is edited.');
 });
 
 const forksResult = (over: Partial<ForksUpdated>): ForksUpdated => ({ ...noForksUpdated(), ...over });

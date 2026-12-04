@@ -48,18 +48,20 @@ export function updatedMeta(old: ForkMeta, head: Pick<Head, 'branch' | 'commit'>
 	return { remote: old.remote, repo: old.repo, path: old.path, branch: head.branch, commit: head.commit, blob, date: localIso(now), seen: null };
 }
 
-/** How far upstream has moved since the fork, as a sentence. `null`: the forked version can't be read. */
-export function changedText(stat: DiffStat | null): string {
-	if (!stat) return 'Can\'t tell what changed: the version you forked is gone upstream.';
-	if (stat.added === 0 && stat.removed === 0) return 'No lines changed since you forked.';
+/** How far upstream has moved since the fork (or, `mirrored`, the mirror), as a sentence. `null`: the version copied can't be read. */
+export function changedText(stat: DiffStat | null, mirrored = false): string {
+	const verb = mirrored ? 'mirrored' : 'forked';
+	if (!stat) return `Can't tell what changed: the version you ${verb} is gone upstream.`;
+	if (stat.added === 0 && stat.removed === 0) return `No lines changed since you ${verb}.`;
 	const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
-	return `${lines(stat.added)} added, ${stat.removed} removed since you forked.`;
+	return `${lines(stat.added)} added, ${stat.removed} removed since you ${verb}.`;
 }
 
-/** Whether the copy was edited, as a sentence. `null`: can't tell. */
-export function editedText(edited: boolean | null): string {
-	if (edited === null) return 'Can\'t tell whether your copy is edited.';
-	return edited ? 'Your copy is edited.' : 'Your copy is as you forked it.';
+/** Whether the copy (or, `mirrored`, the mirror) was edited, as a sentence. `null`: can't tell. */
+export function editedText(edited: boolean | null, mirrored = false): string {
+	const copy = mirrored ? 'mirror' : 'copy';
+	if (edited === null) return `Can't tell whether your ${copy} is edited.`;
+	return edited ? `Your ${copy} is edited.` : `Your ${copy} is as you ${mirrored ? 'mirrored' : 'forked'} it.`;
 }
 
 /** What updating the selected forks came to: each note's vault path, under what happened to it. */

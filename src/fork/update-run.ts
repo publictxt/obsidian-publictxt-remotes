@@ -13,7 +13,7 @@ import { noteParts as parts, overwriteWithProvenance } from '../copy/run.ts';
 import { scanForks } from '../sources/forks.ts';
 import type { DiffStat, Head } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
-import { clearForkMeta, readForkMeta, SEEN_GONE, setForkSeen, setReview, writeForkMeta, type ForkMeta } from '../sources/fork-meta.ts';
+import { clearForkMeta, readForkMeta, readMirrorMeta, SEEN_GONE, setForkSeen, setReview, writeForkMeta, type ForkMeta, type MirrorMeta } from '../sources/fork-meta.ts';
 import type { Follow } from '../sources/follow-note.ts';
 import { scanFollows } from '../sources/follows.ts';
 import { leafShowing } from './compare-run.ts';
@@ -33,25 +33,36 @@ export interface CompareInfo {
 	forked: NoteParts | null;
 	/** The copy's text already came from this version: nothing to do. */
 	current: boolean;
+	/** The copy is a mirror, not a fork: its provenance. Its one action is **Update**. */
+	mirror: MirrorMeta | null;
 }
 
-/** The copy of `c` and its text. Throws if it is gone or no longer a fork of that file. */
-async function copyOf(app: App, c: Compare): Promise<{ file: TFile; text: string; meta: ForkMeta }> {
+/** The copy of `c`, a fork or a mirror, and its text. Throws if it is gone or no longer a copy of that file. */
+async function copyOf(app: App, c: Compare): Promise<{ file: TFile; text: string; meta: ForkMeta | MirrorMeta; mirror: boolean }> {
 	const file = app.vault.getFileByPath(c.note);
 	if (!file) throw new Error(`${c.note} is gone.`);
 	// From the file, not the metadata cache: this also runs as Obsidian starts.
 	const text = await app.vault.read(file);
-	const meta = readForkMeta(parts(text).front);
-	if (!meta || meta.path !== c.path) throw new Error(`${c.note} is no longer a fork of ${c.path}.`);
-	return { file, text, meta };
+	const { front } = parts(text);
+	const fork = readForkMeta(front);
+	const meta = fork ?? readMirrorMeta(front);
+	if (!meta || meta.path !== c.path) throw new Error(`${c.note} is no longer a copy of ${c.path}.`);
+	return { file, text, meta, mirror: fork === null };
+}
+
+/** The fork of `c` and its text. Throws if it is gone or no longer a fork of that file. */
+async function forkOf(app: App, c: Compare): Promise<{ file: TFile; text: string; meta: ForkMeta }> {
+	const copy = await copyOf(app, c);
+	if (copy.mirror || !('seen' in copy.meta)) throw new Error(`${c.note} is no longer a fork of ${c.path}.`);
+	return { ...copy, meta: copy.meta };
 }
 
 /** Reads what a compare shows. Throws, in words for the user, when there is nothing to compare. */
 export async function loadCompare(plugin: PublicTxtPlugin, c: Compare): Promise<CompareInfo> {
 	const { app, data } = plugin;
-	const { meta } = await copyOf(app, c);
+	const { meta, mirror } = await copyOf(app, c);
 	const follow = scanFollows(app).follows.find((f) => f.url === c.source);
-	if (!follow || !isFrom(meta, follow)) throw new Error(`The source ${c.note} was forked from is not followed.`);
+	if (!follow || !isFrom(meta, follow)) throw new Error(`The source ${c.note} was ${mirror ? 'mirrored' : 'forked'} from is not followed.`);
 	const host = vaultHost(app, data);
 	const text = await host.blob(c.source, c.blob);
 	const stat = await host.diffStat(c.source, meta.blob, c.blob);
@@ -61,7 +72,7 @@ export async function loadCompare(plugin: PublicTxtPlugin, c: Compare): Promise<
 	} catch {
 		// Gone upstream (history rewritten): the view says it can't tell.
 	}
-	return { follow, text, stat, forked, current: meta.blob === c.blob };
+	return { follow, text, stat, forked, current: meta.blob === c.blob, mirror: mirror ? meta : null };
 }
 
 /** Whether the copy is edited since it was forked, as it is now; `null`: can't tell. */
@@ -77,7 +88,7 @@ export async function copyEdited(app: App, c: Compare, info: CompareInfo): Promi
 /** Replaces the copy's text with upstream's and rewrites its provenance. The caller asks first. */
 export async function overwrite(plugin: PublicTxtPlugin, c: Compare, info: CompareInfo): Promise<void> {
 	const { app } = plugin;
-	const { file, text: before, meta } = await copyOf(app, c);
+	const { file, text: before, meta } = await forkOf(app, c);
 	// Wrapped for review, it stays wrapped.
 	const wrapped = isWrapped(before);
 	await overwriteWithProvenance(app, file, before, wrapped ? wrap(info.text) : info.text, (front) => {
@@ -94,7 +105,7 @@ export async function writeAlongside(plugin: PublicTxtPlugin, c: Compare, info: 
 	const { app } = plugin;
 	const path = alongsidePath(c.note, (p) => app.vault.getAbstractFileByPath(p) !== null);
 	// Beside a copy wrapped for review, wrapped too.
-	const wrapped = isWrapped((await copyOf(app, c)).text);
+	const wrapped = isWrapped((await forkOf(app, c)).text);
 	const file = await writeFork(app, path, info.text, newForkMeta(info.follow, c.path, c, c.blob, new Date()), wrapped);
 	await settle(plugin, c, info.follow, file.path);
 	new Notice(`Wrote upstream to ${file.path}.`);
