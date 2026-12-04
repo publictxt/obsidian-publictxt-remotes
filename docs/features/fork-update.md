@@ -5,7 +5,8 @@ off. No merge.
 
 ## Compare
 
-**Compare** (check view: the latest copy, at the check's head) or **Compare this fork with
+**Compare** (check view: the latest copy, at the check's head; Preview view: the latest copy, at
+the preview's head) or **Compare this fork with
 upstream** (active note; reads head itself; "Nothing new upstream." only when `fork_blob` is
 head's blob, so a version merely seen is still compared). Opens the note with the **Upstream**
 view (`publictxt-upstream`) to its right, read-only; one Upstream pane is reused.

@@ -125,16 +125,16 @@ function settle(plugin: PublicTxtPlugin, source: MirrorSource, results: readonly
 }
 
 /**
- * Updates one upstream file's mirrors from the last check's head. The new version is checked first,
- * and asked about if it holds content that runs. One that was edited, or may have been, is
- * overwritten only after asking.
+ * Updates one upstream file's mirrors from `head` (the last check's, or a preview's). The new
+ * version is checked first, and asked about if it holds content that runs, unless `checked`: its
+ * alert was on screen. One that was edited, or may have been, is overwritten only after asking.
  */
-export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, change: MirrorChange): Promise<void> {
+export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, change: MirrorChange, checked = false): Promise<void> {
 	const { app } = plugin;
 	if (!isNewVersion(change)) return;
 	try {
 		const text = await upstream(plugin, source, head).host.blob(source.url, change.blob);
-		if (!(await checkBeforeCopy(app, 'Update', [{ path: change.path, text }]))) return;
+		if (!(await checkBeforeCopy(app, 'Update', [{ path: change.path, text }], { checked }))) return;
 	} catch (e) {
 		new Notice(errorText(e));
 		return;

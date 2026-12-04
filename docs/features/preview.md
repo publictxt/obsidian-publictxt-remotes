@@ -21,18 +21,29 @@ that aren't in the vault don't show, and web images are links ([Safety](#safety)
 
 ## View
 
-Header: remote name · branch · path, and whether it is mirrored already ("Mirrored at …") or
-forked ("Forked n times"), from the metadata cache. Then:
+Header: remote name · branch · path, and whether it is mirrored already ("Mirrored at …", ", this
+version" when it is) or forked ("Forked n times", ", the latest from this version"), from the
+metadata cache. Then:
 
-- **Mirror**: as **Mirror** in the check view ([mirror.md](mirror.md)), at the preview's head.
+- **Mirror**, when it isn't mirrored: as **Mirror** in the check view ([mirror.md](mirror.md)), at
+  the preview's head.
+- **Update**, when it is mirrored at another version: as **Update** in the check view, to this
+  version.
 - **Fork**: the fork modal ([fork.md](fork.md)). A mirrored file's mirror moves, as in the check
   view.
+- **Compare**, when the latest fork isn't settled for this version: the compare
+  ([fork-update.md](fork-update.md#compare)) of this version with it. The note opens in the most
+  recent pane, which may be this one. Mirrors have **Update** instead: the Upstream view is for
+  forks, and a mirror has nothing to keep.
+
+None of them asks about content that runs ([copy-safety.md](copy-safety.md)): the alert was on
+screen.
 - **Show source** / **Show rendered**: the text as it is, front matter included.
   Rendered, it is made safe first ([Safety](#safety)).
 
 Rendered, front matter is left out and links resolve from the path its mirror has or would have,
-so links to mirrored pages work. The tab closes once **Mirror** has run (its notice says how it
-went) or a fork is written; cancelling the fork modal leaves it open.
+so links to mirrored pages work. The tab closes once **Mirror** or **Update** has run (its notice
+says how it went) or a fork is written; cancelling the fork modal leaves it open.
 
 ## Safety
 
