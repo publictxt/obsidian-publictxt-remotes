@@ -40,6 +40,22 @@ export function copiesOf<T extends { meta: Pick<ForkMeta, 'remote' | 'repo' | 'p
 	return copies.filter((c) => isFrom(c.meta, remote) && c.meta.path === path);
 }
 
+/**
+ * The vault paths of a file's copies: `found`, a check's, then those of `now`, a scan of the
+ * vault, of `remote` and `path`. Each once. The check's too, as the metadata cache may lag a write.
+ */
+export function copyPaths<T extends { path: string; meta: Pick<ForkMeta, 'remote' | 'repo' | 'path'> }>(found: readonly { path: string }[], now: readonly T[], remote: Remote, path: string): string[] {
+	return [...new Set([...found, ...copiesOf(now, remote, path)].map((c) => c.path))];
+}
+
+/**
+ * The versions to read to tell whether copies were edited: what each `held`, unless it is
+ * `current` (upstream's, so not judged) or `have` has it. Each once, in the order given.
+ */
+export function versionsToRead(copies: readonly { held: string; current: string }[], have: ReadonlyMap<string, unknown>): string[] {
+	return [...new Set(copies.filter((c) => c.held !== c.current && !have.has(c.held)).map((c) => c.held))];
+}
+
 /** The copies of each upstream file of `remote`: upstream path → its copies. Both in the order given. */
 export function copiesByPath<T extends { meta: Pick<ForkMeta, 'remote' | 'repo' | 'path'> }>(copies: readonly T[], remote: Remote): Map<string, T[]> {
 	const byPath = new Map<string, T[]>();

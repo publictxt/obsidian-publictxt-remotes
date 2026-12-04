@@ -6,7 +6,7 @@ import { pluginFolders } from '../copy/place-run.ts';
 import { App, Notice, type TFile } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import { isSettled, type ForkChange } from '../check/check.ts';
-import { copiesOf, isFrom } from '../copy/copy.ts';
+import { copiesOf, copyPaths, isFrom } from '../copy/copy.ts';
 import { isEdited } from '../copy/edited.ts';
 import { isWrapped, wrap } from '../copy/review.ts';
 import { checkBeforeCopy } from '../copy/risk-run.ts';
@@ -110,8 +110,10 @@ export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head:
 	const skipped: string[] = [];
 	try {
 		const todo = changes.filter((c): c is ForkChange & { blob: string } => c.blob !== null);
+		// Once for all: the check's copies, and any found now, as the metadata cache may lag a write.
+		const scan = scanForks(app);
 		// Head's versions and those forked from, in one go; one that can't be read is left out.
-		const wanted = todo.flatMap((c) => [c.blob, ...c.copies.map((f) => f.meta.blob)]);
+		const wanted = todo.flatMap((c) => [c.blob, ...c.copies.map((f) => f.meta.blob), ...copiesOf(scan, source, c.path).map((f) => f.meta.blob)]);
 		const texts = await vaultHost(app, data).blobs(source.url, [...new Set(wanted)]);
 		const pages = todo.flatMap((c) => {
 			const text = texts.get(c.blob);
@@ -121,7 +123,7 @@ export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head:
 		if (!asked) return settled;
 		skipped.push(...asked.skip);
 		for (const change of todo.filter((c) => !asked.skip.has(c.path))) {
-			const r = await updateCopies(app, source, head, change, texts, written);
+			const r = await updateCopies(app, source, head, change, copyPaths(change.copies, scan, source, change.path), texts, written);
 			if (forksSettled(r)) {
 				plugin.forkSettled(source.url, change.path);
 				settled.push(change.path);
@@ -142,11 +144,9 @@ export async function updateForks(plugin: PublicTxtPlugin, source: Follow, head:
 	return settled;
 }
 
-/** Updates the copies of one file, each judged against the version it was forked from. Adds those overwritten to `written`. */
-async function updateCopies(app: App, source: Follow, head: Head, change: ForkChange & { blob: string }, texts: ReadonlyMap<string, string>, written: TFile[]): Promise<ForksUpdated> {
+/** Updates the copies of one file, the notes `notes`, each judged against the version it was forked from. Adds those overwritten to `written`. */
+async function updateCopies(app: App, source: Follow, head: Head, change: ForkChange & { blob: string }, notes: readonly string[], texts: ReadonlyMap<string, string>, written: TFile[]): Promise<ForksUpdated> {
 	const out = noForksUpdated();
-	// The check's copies, and any found now: the metadata cache may lag a write.
-	const notes = new Set([...change.copies, ...copiesOf(scanForks(app), source, change.path)].map((f) => f.path));
 	for (const note of notes) {
 		try {
 			const file = app.vault.getFileByPath(note);

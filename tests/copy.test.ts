@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copiesByPath, copiesOf, firstByPath, inPathOrder, isCopyable } from '../src/copy/copy.ts';
+import { copiesByPath, copiesOf, copyPaths, firstByPath, inPathOrder, isCopyable, versionsToRead } from '../src/copy/copy.ts';
 import type { Fork } from '../src/sources/fork-meta.ts';
 
 const sha = (c: string) => c.repeat(40);
@@ -34,4 +34,24 @@ test('copiesByPath, firstByPath, inPathOrder: this source only, in the order giv
 	assert.deepEqual([...firstByPath(copies, REMOTE)].map(([p, c]) => [p, c.path]), [['wiki/b.md', 'z.md'], ['wiki/a.md', 'b.md']]);
 	assert.equal(firstByPath(inPathOrder(copies), REMOTE).get('wiki/a.md')?.path, 'a.md');
 	assert.equal(copiesByPath([], REMOTE).size, 0);
+});
+
+test('copyPaths: the check\'s copies, then those a scan finds of this file, each once', () => {
+	const copy = (path: string, remote: string, from: string) => ({ path, meta: { remote, repo: REPO, path: from } });
+	const scan = [copy('moved.md', 'a-b', 'wiki/a.md'), copy('a.md', 'a-b', 'wiki/a.md'), copy('b.md', 'a-b', 'wiki/b.md'), copy('x.md', 'x-y', 'wiki/a.md')];
+	assert.deepEqual(copyPaths([{ path: 'a.md' }, { path: 'gone.md' }], scan, REMOTE, 'wiki/a.md'), ['a.md', 'gone.md', 'moved.md']);
+	assert.deepEqual(copyPaths([], [], REMOTE, 'wiki/a.md'), []);
+});
+
+test('versionsToRead: held versions not upstream\'s and not yet read, each once', () => {
+	const have = new Map([[sha('1'), 'new'], [sha('2'), 'read']]);
+	const copies = [
+		{ held: sha('3'), current: sha('1') },
+		{ held: sha('1'), current: sha('1') },
+		{ held: sha('2'), current: sha('1') },
+		{ held: sha('3'), current: sha('4') },
+		{ held: sha('5'), current: sha('4') },
+	];
+	assert.deepEqual(versionsToRead(copies, have), [sha('3'), sha('5')]);
+	assert.deepEqual(versionsToRead([], have), []);
 });

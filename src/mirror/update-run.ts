@@ -6,13 +6,13 @@ import { App, Notice, type TFile } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import type { MirrorChange } from '../check/check.ts';
 import { attachmentsText, noAttachments, troubled, type AttachmentsCopied } from '../copy/attachments.ts';
-import { copiesOf, isFrom } from '../copy/copy.ts';
+import { copyPaths, isFrom, versionsToRead } from '../copy/copy.ts';
 import type { NoteParts } from '../copy/edited.ts';
 import { checkBeforeCopy } from '../copy/risk-run.ts';
 import { noteParts, overwriteWithProvenance } from '../copy/run.ts';
 import type { Head, RemoteHost } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
-import { readMirrorMeta, writeMirrorMeta, type MirrorMeta } from '../sources/fork-meta.ts';
+import { readMirrorMeta, writeMirrorMeta, type Mirror, type MirrorMeta } from '../sources/fork-meta.ts';
 import { scanMirrors } from '../sources/forks.ts';
 import { ConfirmModal } from '../ui/confirm-modal.ts';
 import { copyAttachments } from './attachments-run.ts';
@@ -50,54 +50,68 @@ function isNewVersion(change: MirrorChange): change is NewVersion {
 	return change.blob !== null;
 }
 
-/**
- * The notes to update for `change`: those its check found, and those found now, since a mirror
- * moved by hand is still one. The check's too, as the metadata cache may lag a write.
- */
-function notesOf(up: Upstream, change: MirrorChange): string[] {
-	const now = copiesOf(scanMirrors(up.app), up.source, change.path);
-	return [...new Set([...change.notes, ...now].map((m) => m.path))];
+/** A mirror note as it is on disk now. */
+interface OnDisk {
+	path: string;
+	file: TFile;
+	text: string;
+	parts: NoteParts;
+	meta: MirrorMeta;
 }
 
 /** A mirror note as it is on disk now, or `null` if it is gone or no longer mirrors `path` from this source. */
-async function readMirror(up: Upstream, note: string, path: string): Promise<{ file: TFile; text: string; parts: NoteParts; meta: MirrorMeta } | null> {
+async function readMirror(up: Upstream, note: string, path: string): Promise<OnDisk | null> {
 	const file = up.app.vault.getFileByPath(note);
 	if (!file) return null;
 	// From the file, not the metadata cache, which may lag a write.
 	const text = await up.app.vault.read(file);
 	const parts = noteParts(text);
 	const meta = readMirrorMeta(parts.front);
-	return meta && meta.path === path && isFrom(meta, up.source) ? { file, text, parts, meta } : null;
+	return meta && meta.path === path && isFrom(meta, up.source) ? { path: note, file, text, parts, meta } : null;
 }
 
-/** The version a mirror holds, as upstream has it; `null`: can't be read (history rewritten). */
-async function heldVersion(up: Upstream, blob: string): Promise<NoteParts | null> {
-	try {
-		return noteParts(await up.host.blob(up.source.url, blob));
-	} catch {
-		return null;
+/** The mirrors of one upstream file, read from disk; those that couldn't be, one line each. */
+interface MirrorsRead {
+	change: NewVersion;
+	mirrors: OnDisk[];
+	failed: string[];
+}
+
+/** Reads the mirrors of `change`: those its check found, and those `scan` finds, since a mirror moved by hand is still one. */
+async function readMirrors(up: Upstream, change: NewVersion, scan: readonly Mirror[]): Promise<MirrorsRead> {
+	const out: MirrorsRead = { change, mirrors: [], failed: [] };
+	for (const path of copyPaths(change.notes, scan, up.source, change.path)) {
+		try {
+			const mirror = await readMirror(up, path, change.path);
+			if (mirror) out.mirrors.push(mirror);
+		} catch (e) {
+			out.failed.push(`${path}: ${errorText(e)}`);
+		}
 	}
+	return out;
 }
 
 /**
- * Overwrites the mirrors of `change` with upstream's version. One that was edited, or may have
- * been, is left unless `agreed` has it: the notes the user said to overwrite. Once any is
+ * Overwrites the mirrors `read` with upstream's version, from `texts`. One that was edited, or may
+ * have been, is left unless `agreed` has it: the notes the user said to overwrite. Once any is
  * overwritten, `written` gets the upstream file and its text, for its attachments.
  */
-async function updateNotes(up: Upstream, change: NewVersion, agreed: ReadonlySet<string>, written: { path: string; text: string }[]): Promise<MirrorsUpdated> {
+async function updateNotes(up: Upstream, read: MirrorsRead, texts: ReadonlyMap<string, string>, agreed: ReadonlySet<string>, written: { path: string; text: string }[]): Promise<MirrorsUpdated> {
+	const { change } = read;
 	const out = noneUpdated();
-	let text: string | null = null;
-	for (const path of notesOf(up, change)) {
+	out.failed.push(...read.failed);
+	const text = texts.get(change.blob);
+	for (const mirror of read.mirrors) {
+		const { path } = mirror;
 		try {
-			const mirror = await readMirror(up, path, change.path);
-			if (!mirror) continue;
 			if (mirror.meta.blob === change.blob) {
 				out.current.push(path);
 				continue;
 			}
 			// Before the state: with upstream out of reach that is what's wrong, not that it can't be told.
-			text ??= await up.host.blob(up.source.url, change.blob);
-			const state = agreed.has(path) ? 'clean' : mirrorState(mirror.parts, await heldVersion(up, mirror.meta.blob));
+			if (text === undefined) throw new Error('upstream\'s version can\'t be read.');
+			const held = texts.get(mirror.meta.blob);
+			const state = agreed.has(path) ? 'clean' : mirrorState(mirror.parts, held === undefined ? null : noteParts(held));
 			if (state !== 'clean') {
 				out[state].push(path);
 				continue;
@@ -109,8 +123,24 @@ async function updateNotes(up: Upstream, change: NewVersion, agreed: ReadonlySet
 			out.failed.push(`${path}: ${errorText(e)}`);
 		}
 	}
-	if (out.updated.length && text !== null) written.push({ path: change.path, text });
+	if (out.updated.length && text !== undefined) written.push({ path: change.path, text });
 	return out;
+}
+
+/**
+ * Updates the mirrors of `changes`, whose new versions `texts` has: one it hasn't fails. The vault
+ * is scanned once, and the versions the mirrors hold are read in one go; one that can't be read
+ * (history rewritten) leaves its mirror unknown. Gives each change's result, in order.
+ */
+async function updateAll(up: Upstream, changes: readonly NewVersion[], texts: ReadonlyMap<string, string>, agreed: ReadonlySet<string>, written: { path: string; text: string }[]): Promise<[string, MirrorsUpdated][]> {
+	const scan = scanMirrors(up.app);
+	const read: MirrorsRead[] = [];
+	for (const change of changes) read.push(await readMirrors(up, change, scan));
+	const held = versionsToRead(read.flatMap((r) => r.mirrors.filter((m) => !agreed.has(m.path)).map((m) => ({ held: m.meta.blob, current: r.change.blob }))), texts);
+	const all = held.length ? new Map([...texts, ...(await up.host.blobs(up.source.url, held).catch(() => new Map<string, string>()))]) : texts;
+	const results: [string, MirrorsUpdated][] = [];
+	for (const r of read) results.push([r.change.path, await updateNotes(up, r, all, agreed, written)]);
+	return results;
 }
 
 /** What `source`'s mirrors are updated from: its head, as the last check saw it. */
@@ -135,9 +165,11 @@ function settle(plugin: PublicTxtPlugin, source: MirrorSource, results: readonly
 export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource, head: Head, change: MirrorChange, checked = false): Promise<void> {
 	const { app } = plugin;
 	if (!isNewVersion(change)) return;
+	let texts: Map<string, string>;
 	try {
-		const text = await upstream(plugin, source, head).host.blob(source.url, change.blob);
+		const text = await vaultHost(app, plugin.data).blob(source.url, change.blob);
 		if (!(await checkBeforeCopy(app, 'Update', [{ path: change.path, text }], { checked }))) return;
+		texts = new Map([[change.blob, text]]);
 	} catch (e) {
 		new Notice(errorText(e));
 		return;
@@ -146,8 +178,9 @@ export async function updateMirror(plugin: PublicTxtPlugin, source: MirrorSource
 		try {
 			const up = upstream(plugin, source, head);
 			const written: { path: string; text: string }[] = [];
-			const r = await updateNotes(up, change, agreed, written);
-			settle(plugin, source, [[change.path, r]]);
+			const results = await updateAll(up, [change], texts, agreed, written);
+			settle(plugin, source, results);
+			const r = results[0]?.[1] ?? noneUpdated();
 			const att = await attachmentsOfUpdated(up, written);
 			const told = [oneUpdatedText(change.path, r), ...attachmentsText(att)].filter((l) => l !== null);
 			if (told.length) new Notice(told.join('\n'), r.failed.length || troubled(att) ? 0 : undefined);
@@ -181,13 +214,9 @@ export async function updateMirrors(plugin: PublicTxtPlugin, source: MirrorSourc
 		const asked = await checkBeforeCopy(plugin.app, 'Update', pages);
 		if (!asked) return;
 		const todo = versions.filter((c) => !asked.skip.has(c.path));
-		const results: [string, MirrorsUpdated][] = [];
+		const results = await updateAll(up, todo, texts, new Set(), written);
 		const total = noneUpdated();
-		for (const change of todo) {
-			const r = await updateNotes(up, change, new Set(), written);
-			results.push([change.path, r]);
-			addUpdated(total, r);
-		}
+		for (const [, r] of results) addUpdated(total, r);
 		const { text, left } = allUpdatedText(source.name, total, settle(plugin, source, results));
 		const att = await attachmentsOfUpdated(up, written);
 		const skipped = asked.skip.size ? `Not updated, as you chose: ${[...asked.skip].join(', ')}.` : null;
