@@ -1,7 +1,7 @@
 // The rows of a check's files in the check view: a folder tree, with what can be done with each
 // file (docs/features/check.md). Draws only.
 
-import type { SourceCheck } from '../check/check.ts';
+import { isUpToDate, type SourceCheck } from '../check/check.ts';
 import { fileTree, type TreeFolder } from '../check/file-tree.ts';
 import { canFork, changesIn, forkableByFolder, ticked, type FileList, type Ticked } from '../check/selection.ts';
 import { actionAttrs, setAction, type CheckAction } from './check-actions.ts';
@@ -111,6 +111,11 @@ function fileRow(parent: HTMLElement, label: string, file: RemoteFile, d: Drawin
 	if (copyable) inner.createEl('a', { text: label, attr: { ...actionAttrs('preview', file.path), 'aria-label': `Preview ${file.path}` } });
 	else inner.appendText(label);
 	if (file.from) inner.appendText(` (from ${file.from})`);
+	// A change you hold a copy of at head: dealt with, though not marked as seen.
+	if (file.status !== null && isUpToDate(c, file)) {
+		item.self.addClass('publictxt-up-to-date');
+		inner.createSpan({ cls: 'publictxt-quiet', text: ' · up to date' });
+	}
 	if (!copyable) return;
 	tickBox(item, 'select', file.path, ui.selected.has(file.path) ? 'all' : 'none');
 	const mirror = c.mirrored.get(file.path);

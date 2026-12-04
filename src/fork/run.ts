@@ -107,8 +107,8 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 				// A mirror may have moved before its keys failed to change: it is where it is now.
 				return errorText(e);
 			}
-			// The mirrors forked are mirrors no more: off the last check's lists.
-			plugin.mirrorsNow(from.url, { drop: moved });
+			// The mirrors forked are mirrors no more, and the files are forked: the last check in line.
+			plugin.mirrorsNow(from.url, { drop: moved, forked: forked.map((f) => f.path) });
 			done?.();
 			const att = await forkAttachments(app, host, from, files, mirrorFolderOf(data.communityFolder, from.folder, from.name), forked, place);
 			const skipped = asked.skip.size ? `Not forked, as you chose: ${[...asked.skip].join(', ')}.` : null;

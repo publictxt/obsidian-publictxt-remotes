@@ -128,7 +128,7 @@ export function latestFirst<T extends { path: string; meta: { date: string | nul
 	});
 }
 
-/** What was just done to a source's mirrors. */
+/** What was just done to a source's mirrors, or forks made. */
 export interface MirrorsNow {
 	/** Upstream path → its new mirror note. */
 	add?: ReadonlyMap<string, string>;
@@ -136,17 +136,32 @@ export interface MirrorsNow {
 	drop?: readonly string[];
 	/** Upstream paths whose mirrors are what is at head. */
 	settled?: readonly string[];
+	/** Upstream paths just forked, at the check's head: forked now, and settled. */
+	forked?: readonly string[];
 }
 
 /**
  * The check `c` in line with what was just done to its mirrors. The metadata cache lags a write,
  * so this isn't read from the vault.
  */
-export function withMirrors(c: SourceCheck, { add = new Map(), drop = [], settled = [] }: MirrorsNow): SourceCheck {
+export function withMirrors(c: SourceCheck, { add = new Map(), drop = [], settled = [], forked = [] }: MirrorsNow): SourceCheck {
 	const mirrored = new Map([...c.mirrored, ...add]);
 	for (const path of drop) mirrored.delete(path);
 	const off = new Set([...drop, ...settled]);
-	return { ...c, mirrored, mirrors: c.mirrors.filter((m) => !off.has(m.path)) };
+	const next = { ...c, mirrored, mirrors: c.mirrors.filter((m) => !off.has(m.path)) };
+	if (!forked.length) return next;
+	return { ...next, forked: new Set([...c.forked, ...forked]), forks: c.forks.filter((f) => !forked.includes(f.path)) };
+}
+
+/**
+ * Whether a change is dealt with: the file is still upstream, you have a copy of it, and none
+ * is behind head (no stale mirror, no unsettled fork). What's new still lists it, marked, until
+ * **Mark as seen**.
+ */
+export function isUpToDate(c: SourceCheck, change: { path: string; status: string | null }): boolean {
+	const { path } = change;
+	if (change.status === 'removed' || (!c.mirrored.has(path) && !c.forked.has(path))) return false;
+	return !c.mirrors.some((m) => m.path === path) && !c.forks.some((f) => f.path === path);
 }
 
 /** State after a check, before it is acknowledged: only `checkedAt` moves. */
