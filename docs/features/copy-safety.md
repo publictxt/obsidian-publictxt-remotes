@@ -95,6 +95,21 @@ fence closing it, last. A key left after unwrapping by hand does no harm.
 About 1 ms a page (`defuse()`: 0.3 ms for 5,000 characters, 8 ms for 500,000). No extra network:
 the pages were read anyway, now all before the first is written.
 
+## Later
+
+Worth it if the questions nag:
+
+- Read Templater's settings: ask about `<% %>` only when it would run (trigger on new files on,
+  the note not in a folder it skips).
+- Ask about an update only when it adds something the old version didn't have (`defuse()` both,
+  compare `Found`). Update and compare read the old version already. Likewise, a file whose
+  copies are all edited is asked about though none would be overwritten.
+- Remember a page accepted, per upstream path and blob.
+- Attachments (`.svg`, `.html`): not checked. Obsidian shows an SVG as an image, where its
+  scripts don't run.
+- Dataview's inline prefixes can be changed in its settings; only the defaults (`=`, `$=`) are
+  known. Other plugins' code block languages: `RUNS_CODE` lists those known.
+
 ## Code
 
 Pure: `src/copy/risk.ts` on `src/copy/safe.ts`. Vault: `src/copy/risk-run.ts`
