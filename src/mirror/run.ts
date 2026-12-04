@@ -7,6 +7,7 @@ import { attachmentsText, noAttachments, troubled } from '../copy/attachments.ts
 import { copiesOf, firstByPath, inPathOrder, isCopyable, isFrom, type CopySource, type Remote } from '../copy/copy.ts';
 import { webText } from '../copy/risk.ts';
 import { checkBeforeCopy } from '../copy/risk-run.ts';
+import { pluginFolders, type CopyPlace } from '../copy/place-run.ts';
 import { writeWithProvenance } from '../copy/run.ts';
 import { openPreview } from '../preview/run.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
@@ -43,6 +44,7 @@ export async function mirrorFiles(plugin: PublicTxtPlugin, from: CopySource, pat
 		const host = vaultHost(app, data);
 		const { files } = await host.tree(from.url, head.tree);
 		const folder = mirrorFolderOf(data.communityFolder, from.folder, from.name);
+		const place: CopyPlace = { kind: 'mirror', folders: pluginFolders(app, data) };
 		const mine = firstByPath(inPathOrder(scanMirrors(app)), from);
 		const mirroredBy = new Map([...mine].map(([path, m]) => [path, m.path]));
 		const plan = planMirrors(paths, folder, mirroredBy, (p) => app.vault.getAbstractFileByPath(normalizePath(p)) !== null);
@@ -70,7 +72,7 @@ export async function mirrorFiles(plugin: PublicTxtPlugin, from: CopySource, pat
 			if (asked.skip.has(p.path)) continue;
 			try {
 				const meta = newMirrorMeta(from, p.path, head, p.blob, new Date());
-				const file = await writeWithProvenance(app, normalizePath(p.to), p.text, (front) => writeMirrorMeta(front, meta));
+				const file = await writeWithProvenance(app, place, normalizePath(p.to), p.text, (front) => writeMirrorMeta(front, meta));
 				written.set(p.path, file.path);
 				notes.push({ path: p.path, text: p.text });
 			} catch (e) {
@@ -90,7 +92,7 @@ export async function mirrorFiles(plugin: PublicTxtPlugin, from: CopySource, pat
 				// That version can't be read (history rewritten): its next update brings them.
 			}
 		}
-		const att = notes.length ? await copyAttachments(app, host, from.url, files, folder, notes) : noAttachments();
+		const att = notes.length ? await copyAttachments(app, host, from.url, files, folder, notes, place) : noAttachments();
 
 		const [only] = plan;
 		let told: string;

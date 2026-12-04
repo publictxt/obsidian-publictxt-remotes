@@ -26,6 +26,8 @@ export interface VaultLook {
 	folderExists: (folder: string) => boolean;
 	/** Whether a vault path is a file: a folder can't be made there. */
 	isFile: (path: string) => boolean;
+	/** Why a fork can't go to a vault path (`placeProblem`), or `null` if it can. */
+	refused: (path: string) => string | null;
 }
 
 /** The folder a repo path is in; `''` at the top of the repo. */
@@ -131,6 +133,8 @@ export function resolveForks(paths: readonly string[], dest: Destination, name: 
 		plan = [{ path: only, to, numbered: false }];
 	}
 
+	const refused = plan.map((p) => vault.refused(p.to)).find((r) => r !== null);
+	if (refused) return { ok: false, error: refused };
 	const blocked = plan.map((p) => remoteFolder(p.to)).find((f) => f !== '' && vault.isFile(f));
 	if (blocked !== undefined) return { ok: false, error: `${blocked} is a file, not a folder.` };
 	return { ok: true, plan, newFolders: newFolders(plan, vault.folderExists) };

@@ -2,6 +2,7 @@
 // What a compare's fork actions and the check view's write. Each action ends with
 // every note forked from the file settled, and the file off the last check's list.
 
+import { pluginFolders } from '../copy/place-run.ts';
 import { App, Notice, type TFile } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import { isSettled, type ForkChange } from '../check/check.ts';
@@ -46,11 +47,11 @@ export async function overwrite(plugin: PublicTxtPlugin, c: Compare, info: Compa
 
 /** Writes upstream beside the copy as a new fork, `name (up-nn).md`, and shows it where the copy was. */
 export async function writeAlongside(plugin: PublicTxtPlugin, c: Compare, info: CompareInfo): Promise<void> {
-	const { app } = plugin;
+	const { app, data } = plugin;
 	const path = alongsidePath(c.note, (p) => app.vault.getAbstractFileByPath(p) !== null);
 	// Beside a copy wrapped for review, wrapped too.
 	const wrapped = isWrapped((await forkOf(app, c)).text);
-	const file = await writeFork(app, path, info.text, newForkMeta(info.follow, c.path, c, c.blob, new Date()), wrapped);
+	const file = await writeFork(app, { kind: 'fork', folders: pluginFolders(app, data) }, path, info.text, newForkMeta(info.follow, c.path, c, c.blob, new Date()), wrapped);
 	await settle(plugin, c, info.follow, file.path);
 	new Notice(`Wrote upstream to ${file.path}.`);
 	void linkNew(app, [file], { convert: true, match: false });

@@ -53,8 +53,9 @@ One modal for one file or several.
 
 Opens on **Same folder as in the source** when `matchFolders` is on and any file has a folder;
 else **Into the folder**. **Folder** starts as `forkFolder`. The modal says so until edited. The
-typed folder survives switching choices. The modal doesn't stop a fork going under the community
-folder.
+typed folder survives switching choices. A fork can't go in `follows/`, the clones folder, or a
+source's mirror folder ([copy-safety.md](copy-safety.md#where-a-copy-may-go)): the modal says so.
+The community folder around the mirror folders is fine.
 
 **One file** also has **Name** (no `.md`): the source name, or the first free `<name> 1`, `2`, …
 with a note saying so. It follows the destination until typed in; then it must be free. Empty,
