@@ -65,6 +65,16 @@ meant. A link that works is never touched.
   says how many were matched, and how many have no note of their name. Fixing matches the broken
   links and converts the rest.
 
+## Every fork
+
+**Fix links in all forks (convert and match)** (`fix-fork-links`) fixes, as **Fix links in this
+note** does, every note that is a fork ([fork.md](fork.md)); mirrors are left. It asks first,
+naming how many, then does each in turn behind a progress notice, carrying on past one it can't
+do. A modal reports it: one line for them all (links fixed, in how many forks, how many by
+matching; broken links left; forks left), then each fork with something to say, by path, which
+opens it: links fixed, the broken links no note has the name of, as written, or why it was left.
+Forks with nothing to fix aren't listed. A fork for review has its links in a fence, so none.
+
 A note is written once (`vault.process`), only if a link changed, and not at all if a cached link
 position no longer matches the text. The link under the cursor is rewritten in the editor, so it
 can be undone; it counts only if the cache still has it where the editor does, and a notice says
@@ -75,3 +85,4 @@ don't count as edits ([fork-update.md](fork-update.md)).
 
 Pure: `src/links/links.ts`, `src/copy/link-text.ts`. Vault: `src/links/rewrite-run.ts` (what a link becomes),
 `src/links/run.ts` (the note, after a fork), `src/links/cursor-run.ts` (the link under the cursor).
+Every fork: `src/links/report.ts` (pure), `src/links/all-run.ts`, `src/ui/link-report-modal.ts`.
