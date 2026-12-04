@@ -70,8 +70,8 @@ export class PreviewView extends FileView<Preview, PreviewInfo> {
 		// The fork modal decides: the pane closes once a fork is written, not when it is cancelled.
 		else if (action === 'fork') void startFork(this.plugin, info.from, [p.path], { done: () => this.leaf.detach(), checked: true });
 		// The compare shows this same version, beside the copy: the copy may open in this pane.
-		else if (action === 'compare' && latest) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: latest.path });
-		else if (action === 'compare-mirror' && mirror) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note: mirror.path });
+		const note = action === 'compare' ? latest?.path : action === 'compare-mirror' ? mirror?.path : undefined;
+		if (note) void openCompare(this.app, { source: p.source, path: p.path, blob: p.blob, branch: p.branch, commit: p.commit, note });
 	}
 }
 

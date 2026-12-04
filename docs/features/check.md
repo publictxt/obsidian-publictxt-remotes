@@ -56,10 +56,12 @@ Then lists:
   With followed tags ([tags.md](tags.md#followed-tags)), only the changes that match; the rest
   are under **Other changes (n)**, closed until opened, with folders of their own. Folded, not
   hidden: **Mark as seen** covers them too.
-- **Mirrors changed upstream**: a row per `mirror_path`, then each stale mirror. Changed:
-  **Update**. Gone: **Remove**, **Fork**.
+- **Mirrors changed upstream**: a row per `mirror_path`, then each stale mirror. Changed: the
+  name previews the file at head, **Compare** (the mirror, [compare.md](compare.md)), **Update**.
+  Gone: **Remove**, **Fork**.
 - **Forks changed upstream**: a row per `fork_path`, then each copy latest first (the first
-  marked "latest" when several). Changed: **Compare** (latest copy). Gone: **Detach**,
+  marked "latest" when several). Changed: the name previews the file at head, **Compare** (latest
+  copy). Gone: **Detach**,
   **Keep**.
 - **All files (n)**, while browsing: every file at head within `include`, seen or not: the way
   back after **Mark as seen**. Folders start closed. Browsing changes no state and stays on

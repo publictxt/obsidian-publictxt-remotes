@@ -1,22 +1,13 @@
-// Comparing a fork with upstream (docs/features/compare.md): from the check view, and the
-// "Compare this fork with upstream" command.
+// Comparing a fork with upstream (docs/features/compare.md): the "Compare this fork with
+// upstream" command.
 
 import { App, Notice } from 'obsidian';
-import type { ForkChange } from '../check/check.ts';
 import { isFrom } from '../copy/copy.ts';
-import type { Head } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { readForkMeta } from '../sources/fork-meta.ts';
 import { scanFollows } from '../sources/follows.ts';
 import type { PublicTxtData } from '../sources/schema.ts';
 import { openCompare } from '../compare/run.ts';
-
-/** Compares a changed upstream file, as a check at `head` found it, with its latest copy. */
-export async function compareChange(app: App, url: string, head: Head, change: ForkChange): Promise<void> {
-	const [latest] = change.copies;
-	if (!latest || change.blob === null) return;
-	await openCompare(app, { source: url, path: change.path, blob: change.blob, branch: head.branch, commit: head.commit, note: latest.path });
-}
 
 /**
  * The "Compare this fork with upstream" command: reads the head of the active note's source and
