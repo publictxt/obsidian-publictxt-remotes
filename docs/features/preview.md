@@ -17,7 +17,7 @@ commit, tree) is saved with the workspace, so it comes back after a restart.
 Clones are partial (`--filter=blob:none`): a preview fetches that one page's blob, a round trip
 the size of the page, or nothing when the clone has it. Finding the blob is a local `ls-tree`.
 Mirroring or forking it afterwards reads it from the clone. Attachments aren't fetched: embeds
-that aren't in the vault don't show.
+that aren't in the vault don't show, and web images are links ([Safety](#safety)).
 
 ## View
 
@@ -28,12 +28,34 @@ forked ("Forked n times"), from the metadata cache. Then:
 - **Fork**: the fork modal ([fork.md](fork.md)). A mirrored file's mirror moves, as in the check
   view.
 - **Show source** / **Show rendered**: the text as it is, front matter included.
+  Rendered, it is made safe first ([Safety](#safety)).
 
 Rendered, front matter is left out and links resolve from the path its mirror has or would have,
 so links to mirrored pages work. The tab closes once **Mirror** has run (its notice says how it
 went) or a fork is written; cancelling the fork modal leaves it open.
 
+## Safety
+
+A page is rendered before anyone chose to trust it, so its text is defused first (`defused()`):
+no plugin runs code from it, and nothing loads from the web. The Upstream view does the same.
+Each rewrite puts a zero-width space where it breaks the form, which leaves what is seen
+unchanged, in code too. So the whole text is rewritten, without telling code from prose: a wrong
+guess there can't leave anything live.
+
+- **Code blocks**: their language is broken (```` ```·dataviewjs ````), in callouts and lists
+  too, so no plugin's code block processor takes them. Highlighting goes with it.
+- **Inline queries**: code starting `=` or `$=` (Dataview's defaults) isn't evaluated.
+- **Images** on the web, `![](https://…)` or `//…`, and every reference image `![a][id]`, become
+  links. Local images and `![[…]]` embeds show.
+- **HTML**: a tag stays only if it is plain formatting (`br`, `sup`, `span`, `details`, …) and its
+  attributes fetch nothing (`//`, `url(`, `@import`, `src=`, …) and name no `language-` class. A
+  link's own `href` is allowed. Anything else, and comments, show as text. Autolinks stay.
+
+Source view shows the text as is: it is never parsed. Over 500,000 characters (`RENDER_LIMIT`),
+nothing is rendered: the source shows, cut there, and the header says so. The blob is still
+fetched whole: its size isn't known before.
+
 ## Code
 
-Pure: `src/preview/preview.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
+Pure: `src/preview/preview.ts`, `safe.ts`. Vault: `src/preview/run.ts`. UI: `src/ui/preview-view.ts` on `src/ui/file-view.ts` (shared with the Upstream view), the
 row link in `src/ui/file-rows.ts`. Command: `src/fork/command.ts`.

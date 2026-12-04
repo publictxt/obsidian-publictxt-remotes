@@ -23,6 +23,7 @@ a link, or Obsidian updating one whose target moved, is no edit); or the parsed 
 differs, `fork_*` and `mirror_*` aside (parsed, because Obsidian rewrites the YAML).
 
 Below the header: upstream rendered, front matter hidden; **Show source** toggles raw text.
+Rendered safely, and cut when too long, as a preview is ([preview.md](preview.md#safety)).
 
 ## Actions
 

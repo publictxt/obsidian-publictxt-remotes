@@ -4,6 +4,7 @@
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
+import { defused, RENDER_LIMIT, shownText } from '../preview/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
 
 /** `S`: what is shown, the view's saved state. `I`: what was read for it. */
@@ -97,21 +98,26 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			el.createEl('p', { cls: 'publictxt-quiet', text: 'Loading…' });
 			return;
 		}
+		const shown = shownText(this.textOf(info));
 		const head = el.createDiv({ cls: 'publictxt-upstream-head' });
 		const what = head.createEl('p');
 		const row = head.createDiv({ cls: 'publictxt-actions' });
 		this.describe(what, row, s, info);
-		row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
+		// Too long to render: its source, cut, is all there is to see.
+		if (shown.cut) what.createDiv({ cls: 'publictxt-warning', text: `Too long to render: showing the first ${RENDER_LIMIT.toLocaleString()} characters as source.` });
+		else row.createEl('button', { text: this.showSource ? 'Show rendered' : 'Show source', attr: { 'data-action': 'source' } });
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
-		const text = this.textOf(info);
-		if (this.showSource) {
+		const { text } = shown;
+		if (this.showSource || shown.cut) {
 			body.createEl('pre', { cls: 'publictxt-source', text });
 			return;
 		}
 		body.addClass('markdown-rendered');
 		this.rendered = this.addChild(new Component());
-		void MarkdownRenderer.render(this.app, text.slice(getFrontMatterInfo(text).contentStart), body, this.linksFrom(s, info), this.rendered);
+		// Not trusted yet: no plugin runs code from it, and nothing loads from the web.
+		const markdown = defused(text.slice(getFrontMatterInfo(text).contentStart));
+		void MarkdownRenderer.render(this.app, markdown, body, this.linksFrom(s, info), this.rendered);
 	}
 
 	private onClick(e: MouseEvent): void {
