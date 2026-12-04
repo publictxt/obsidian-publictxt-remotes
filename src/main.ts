@@ -16,6 +16,8 @@ import { compareActiveFork } from './fork/compare-run.ts';
 import { unwrapActive } from './fork/review-run.ts';
 import { convertActive, fixActive, matchActive, type LinkWork } from './links/run.ts';
 import { workAtCursor } from './links/cursor-run.ts';
+import { fixAllCopies } from './links/all-run.ts';
+import { LinkReportView, VIEW_TYPE_LINK_REPORT } from './ui/link-report.ts';
 import { ForkLists } from './fork/fork-lists.ts';
 import { snapshotAndTell } from './snapshot/run.ts';
 import { SourceTags } from './tags/run.ts';
@@ -43,6 +45,7 @@ export default class PublicTxtPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_CHECK, (leaf) => new CheckView(leaf, this));
 		this.registerView(VIEW_TYPE_UPSTREAM, (leaf) => new UpstreamView(leaf, this));
 		this.registerView(VIEW_TYPE_PREVIEW, (leaf) => new PreviewView(leaf, this));
+		this.registerView(VIEW_TYPE_LINK_REPORT, (leaf) => new LinkReportView(leaf));
 		this.addRibbonIcon('git-compare', 'Check sources', () => void this.showAndCheck());
 		this.addCommand({ id: 'check-sources', name: 'Check sources', callback: () => void this.showAndCheck() });
 		this.addCommand({ id: 'open-check-view', name: 'Open check view', callback: () => void this.showCheckView() });
@@ -56,6 +59,8 @@ export default class PublicTxtPlugin extends Plugin {
 		this.addCommand({ id: 'convert-links', name: "Convert links in this note to the vault's link format", callback: () => void convertActive(this.app) });
 		this.addCommand({ id: 'match-links', name: 'Match links in this note', callback: () => void matchActive(this.app) });
 		this.addCommand({ id: 'fix-links', name: 'Fix links in this note (convert and match)', callback: () => void fixActive(this.app) });
+		this.addCommand({ id: 'fix-fork-links', name: 'Fix links in all forks (convert and match)', callback: () => fixAllCopies(this.app, 'fork') });
+		this.addCommand({ id: 'fix-mirror-links', name: 'Fix links in all mirrors (convert and match)', callback: () => fixAllCopies(this.app, 'mirror') });
 		const atCursor = (id: string, name: string, work: LinkWork) =>
 			this.addCommand({ id, name, editorCallback: (editor, ctx) => workAtCursor(this.app, editor, ctx.file, work) });
 		atCursor('convert-link-at-cursor', "Convert link under cursor to the vault's link format", { convert: true, match: false });

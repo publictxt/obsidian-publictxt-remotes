@@ -13,11 +13,12 @@ export type { LinkWork } from './rewrite-run.ts';
 /** How long to wait for Obsidian to read a note just written. */
 const CACHE_WAIT_MS = 10_000;
 
-/** What came of it: links changed, and of the broken ones, how many were matched, and how many not. */
-interface LinkTally {
+/** What came of it: links changed, and of the broken ones, how many were matched, and those not, as written. */
+export interface LinkTally {
 	changed: number;
 	matched: number;
 	none: number;
+	left: string[];
 }
 
 /**
@@ -33,7 +34,7 @@ export async function linkNew(app: App, written: readonly TFile[], work: LinkWor
 		if (await whenCached(app, file, CACHE_WAIT_MS)) ready.push(file);
 		else failed.push(`${file.path}: ${NOT_READ}`);
 	}
-	const total: LinkTally = { changed: 0, matched: 0, none: 0 };
+	const total: LinkTally = { changed: 0, matched: 0, none: 0, left: [] };
 	for (const file of ready) {
 		try {
 			const t = await workOn(app, file, work);
@@ -124,22 +125,28 @@ function fixText(t: LinkTally): string {
 const NOT_READ = 'Obsidian has not read the note yet.';
 
 /** Does `work` on the links of `file`, in one write. Throws why it couldn't. */
-async function workOn(app: App, file: TFile, work: LinkWork): Promise<LinkTally> {
+export async function workOn(app: App, file: TFile, work: LinkWork): Promise<LinkTally> {
 	if (!(await whenCached(app, file, CACHE_WAIT_MS))) throw new Error(NOT_READ);
 	const refs = refsOf(app.metadataCache.getFileCache(file));
 	const { rewrite: one } = rewriterFor(app, file, work);
-	const tally = { matched: 0, none: 0 };
+	const tally = { matched: 0, none: 0, left: [] as string[] };
 	const rewrite = (text: string) => {
 		tally.matched = 0;
 		tally.none = 0;
+		tally.left = [];
 		return rewriteLinks(text, refs, (ref, line) => {
 			const r = one(ref, line);
 			if (r.matched) tally.matched++;
-			else if (work.match && r.broken) tally.none++;
+			else if (work.match && r.broken) {
+				tally.none++;
+				tally.left.push(ref.original);
+			}
 			return r.link;
 		});
 	};
-	if (rewrite(await app.vault.cachedRead(file))?.changed === 0) return { changed: 0, ...tally };
+	// Rewritten from the end: the links left, in the note's order.
+	const result = (changed: number): LinkTally => ({ changed, ...tally, left: [...tally.left].reverse() });
+	if (rewrite(await app.vault.cachedRead(file))?.changed === 0) return result(0);
 	// `process` reads the file itself: the offsets are checked again against what it reads.
 	let changed: number | null = null;
 	await app.vault.process(file, (text) => {
@@ -148,7 +155,7 @@ async function workOn(app: App, file: TFile, work: LinkWork): Promise<LinkTally>
 		return now?.text ?? text;
 	});
 	if (changed === null) throw new Error('The note changed meanwhile.');
-	return { changed, ...tally };
+	return result(changed);
 }
 
 /** The links and embeds Obsidian found in a note's body, in the form `rewriteLinks` takes. */

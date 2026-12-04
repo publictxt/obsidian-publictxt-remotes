@@ -225,3 +225,15 @@
 .publictxt-upstream .publictxt-alert ul {
 	margin: var(--size-4-1) 0;
 }
+
+.publictxt-link-report ul {
+	padding-left: var(--size-4-4);
+}
+
+.publictxt-link-report li {
+	margin-bottom: var(--size-4-2);
+}
+
+.publictxt-link-report .publictxt-quiet {
+	color: var(--text-muted);
+}
