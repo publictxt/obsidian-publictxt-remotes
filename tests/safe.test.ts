@@ -38,6 +38,7 @@ test('defused: raw HTML is no way round', () => {
 	assert.equal(defused('<pre><code class="language-dataviewjs">x</code></pre>'), `<${Z}pre><${Z}code class="language-dataviewjs">x</code></pre>`);
 	assert.equal(defused('<div class="language-dataviewjs">x</div>'), `<${Z}div class="language-dataviewjs">x</div>`);
 	assert.equal(defused('<a href="https://x.io" style="background:url(//t)">a</a>'), `<${Z}a href="https://x.io" style="background:url(//t)">a</a>`);
+	assert.equal(defused('<span onmouseover="x()">a</span>'), `<${Z}span onmouseover="x()">a</span>`);
 });
 
 test('defused: what loads nothing stays as it is', () => {

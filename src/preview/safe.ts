@@ -19,8 +19,8 @@ const SAFE_TAGS = new Set([
 	'tfoot', 'th', 'thead', 'tr', 'tt', 'u', 'ul', 'var', 'wbr',
 ]);
 
-/** In a tag's attributes: anything fetched from elsewhere, or a class a plugin acts on. */
-const RISKY_ATTRS = /(?:[a-z][a-z0-9+.-]*:)?\/\/|url\s*\(|@import|language-|\b(?:src|srcset|data|poster|background)\s*=/i;
+/** In a tag's attributes: anything fetched from elsewhere, a class a plugin acts on, or an event handler (Obsidian strips those too). */
+const RISKY_ATTRS = /(?:[a-z][a-z0-9+.-]*:)?\/\/|url\s*\(|@import|language-|\b(?:src|srcset|data|poster|background|on[a-z]+)\s*=/i;
 
 /** An opening HTML tag: its name, then its attributes. Closing tags stay: alone they do nothing. */
 const OPEN_TAG = /<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;

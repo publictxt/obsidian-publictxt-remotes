@@ -48,7 +48,7 @@ guess there can't leave anything live.
 - **Images** on the web, `![](https://…)` or `//…`, and every reference image `![a][id]`, become
   links. Local images and `![[…]]` embeds show.
 - **HTML**: a tag stays only if it is plain formatting (`br`, `sup`, `span`, `details`, …) and its
-  attributes fetch nothing (`//`, `url(`, `@import`, `src=`, …) and name no `language-` class. A
+  attributes fetch nothing (`//`, `url(`, `@import`, `src=`, …), name no `language-` class and set no `on…` handler. A
   link's own `href` is allowed. Anything else, and comments, show as text. Autolinks stay.
 
 Source view shows the text as is: it is never parsed. Over 500,000 characters (`RENDER_LIMIT`),
