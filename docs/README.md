@@ -22,7 +22,8 @@ Features:
 | [copy-safety.md](features/copy-safety.md) | Checking pages before they are written, and asking first |
 | [mirror.md](features/mirror.md) | Mirror provenance; mirror, update, stop |
 | [fork.md](features/fork.md) | Fork provenance; the fork modal |
-| [fork-update.md](features/fork-update.md) | Compare, overwrite, write alongside, keep, detach |
+| [compare.md](features/compare.md) | A fork or mirror beside its upstream file, in the Upstream view |
+| [fork-update.md](features/fork-update.md) | Overwrite, write alongside, keep, detach; update selected forks |
 | [lists.md](features/lists.md) | Mirror and fork lists in follow notes |
 | [links.md](features/links.md) | A note's links: converting their form, matching broken ones, both |
 

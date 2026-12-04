@@ -1,88 +1,32 @@
 // Updating forks from upstream (docs/features/fork-update.md): the Obsidian side of update.ts.
-// What a compare shows, and what its actions and the check view's write. Each action ends with
+// What a compare's fork actions and the check view's write. Each action ends with
 // every note forked from the file settled, and the file off the last check's list.
 
 import { App, Notice, type TFile } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
 import { isSettled, type ForkChange } from '../check/check.ts';
 import { copiesOf, isFrom } from '../copy/copy.ts';
-import { isEdited, type NoteParts } from '../copy/edited.ts';
+import { isEdited } from '../copy/edited.ts';
 import { isWrapped, wrap } from '../copy/review.ts';
 import { checkBeforeCopy } from '../copy/risk-run.ts';
 import { noteParts as parts, overwriteWithProvenance } from '../copy/run.ts';
 import { scanForks } from '../sources/forks.ts';
-import type { DiffStat, Head } from '../remote/host.ts';
+import type { Head } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
-import { clearForkMeta, readForkMeta, readMirrorMeta, SEEN_GONE, setForkSeen, setReview, writeForkMeta, type ForkMeta, type MirrorMeta } from '../sources/fork-meta.ts';
+import { clearForkMeta, readForkMeta, SEEN_GONE, setForkSeen, setReview, writeForkMeta, type ForkMeta } from '../sources/fork-meta.ts';
 import type { Follow } from '../sources/follow-note.ts';
-import { scanFollows } from '../sources/follows.ts';
-import { leafShowing } from './compare-run.ts';
+import { copyOf, leafShowing, type CompareInfo } from '../compare/run.ts';
+import type { Compare } from '../compare/compare.ts';
 import { newForkMeta } from './fork.ts';
 import { linkNew } from '../links/run.ts';
 import { writeFork } from './run.ts';
-import { alongsidePath, forksSettled, forksUpdatedText, noForksUpdated, updatedMeta, type Compare, type ForksUpdated } from './update.ts';
-
-/** What the Upstream view shows for a compare. */
-export interface CompareInfo {
-	follow: Follow;
-	/** The upstream file's text. */
-	text: string;
-	/** Lines changed since the copy was forked; `null`: the forked version can't be read. */
-	stat: DiffStat | null;
-	/** The version the copy was forked from, to tell whether it was edited; `null`: can't be read. */
-	forked: NoteParts | null;
-	/** The copy's text already came from this version: nothing to do. */
-	current: boolean;
-	/** The copy is a mirror, not a fork: its provenance. Its one action is **Update**. */
-	mirror: MirrorMeta | null;
-}
-
-/** The copy of `c`, a fork or a mirror, and its text. Throws if it is gone or no longer a copy of that file. */
-async function copyOf(app: App, c: Compare): Promise<{ file: TFile; text: string; meta: ForkMeta | MirrorMeta; mirror: boolean }> {
-	const file = app.vault.getFileByPath(c.note);
-	if (!file) throw new Error(`${c.note} is gone.`);
-	// From the file, not the metadata cache: this also runs as Obsidian starts.
-	const text = await app.vault.read(file);
-	const { front } = parts(text);
-	const fork = readForkMeta(front);
-	const meta = fork ?? readMirrorMeta(front);
-	if (!meta || meta.path !== c.path) throw new Error(`${c.note} is no longer a copy of ${c.path}.`);
-	return { file, text, meta, mirror: fork === null };
-}
+import { alongsidePath, forksSettled, forksUpdatedText, noForksUpdated, updatedMeta, type ForksUpdated } from './update.ts';
 
 /** The fork of `c` and its text. Throws if it is gone or no longer a fork of that file. */
 async function forkOf(app: App, c: Compare): Promise<{ file: TFile; text: string; meta: ForkMeta }> {
 	const copy = await copyOf(app, c);
 	if (copy.mirror || !('seen' in copy.meta)) throw new Error(`${c.note} is no longer a fork of ${c.path}.`);
 	return { ...copy, meta: copy.meta };
-}
-
-/** Reads what a compare shows. Throws, in words for the user, when there is nothing to compare. */
-export async function loadCompare(plugin: PublicTxtPlugin, c: Compare): Promise<CompareInfo> {
-	const { app, data } = plugin;
-	const { meta, mirror } = await copyOf(app, c);
-	const follow = scanFollows(app).follows.find((f) => f.url === c.source);
-	if (!follow || !isFrom(meta, follow)) throw new Error(`The source ${c.note} was ${mirror ? 'mirrored' : 'forked'} from is not followed.`);
-	const host = vaultHost(app, data);
-	const text = await host.blob(c.source, c.blob);
-	const stat = await host.diffStat(c.source, meta.blob, c.blob);
-	let forked: NoteParts | null = null;
-	try {
-		forked = parts(await host.blob(c.source, meta.blob));
-	} catch {
-		// Gone upstream (history rewritten): the view says it can't tell.
-	}
-	return { follow, text, stat, forked, current: meta.blob === c.blob, mirror: mirror ? meta : null };
-}
-
-/** Whether the copy is edited since it was forked, as it is now; `null`: can't tell. */
-export async function copyEdited(app: App, c: Compare, info: CompareInfo): Promise<boolean | null> {
-	if (!info.forked) return null;
-	try {
-		return isEdited(parts((await copyOf(app, c)).text), info.forked);
-	} catch {
-		return null;
-	}
 }
 
 /** Replaces the copy's text with upstream's and rewrites its provenance. The caller asks first. */

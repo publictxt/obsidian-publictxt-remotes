@@ -59,6 +59,7 @@ Each feature file in [features/](features/) names its modules. Tests are in
 | `src/copy/` | What forks and mirrors share. Imports neither; `fork/` may import `mirror/`, never the reverse |
 | `src/mirror/` | Mirroring, update, stop |
 | `src/preview/` | Previewing an upstream page |
+| `src/compare/` | A copy beside its upstream file: opening a compare, reading what it shows. Imports neither `fork/` nor `mirror/` |
 | `src/fork/` | Fork destination and writing, fork update, lists |
 | `src/links/` | A note's links: convert, match, fix; the note or the link under the cursor |
 | `src/tags/` | Tags from text, the tag filter, the tag index, tag combos |

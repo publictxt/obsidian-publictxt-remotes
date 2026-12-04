@@ -1,7 +1,7 @@
-// Opening a compare (docs/features/fork-update.md): a fork note, and beside it the Upstream view
-// with the file as it is upstream now.
+// Comparing a fork with upstream (docs/features/compare.md): from the check view, and the
+// "Compare this fork with upstream" command.
 
-import { App, Notice, type WorkspaceLeaf } from 'obsidian';
+import { App, Notice } from 'obsidian';
 import type { ForkChange } from '../check/check.ts';
 import { isFrom } from '../copy/copy.ts';
 import type { Head } from '../remote/host.ts';
@@ -9,58 +9,7 @@ import { errorText, vaultHost } from '../remote/vault-host.ts';
 import { readForkMeta } from '../sources/fork-meta.ts';
 import { scanFollows } from '../sources/follows.ts';
 import type { PublicTxtData } from '../sources/schema.ts';
-import type { Compare } from './update.ts';
-
-export const VIEW_TYPE_UPSTREAM = 'publictxt-upstream';
-
-/** The pane showing the note at `path`, if one does. By its state, so a tab not yet drawn counts. */
-export function leafShowing(app: App, path: string): WorkspaceLeaf | null {
-	return app.workspace.getLeavesOfType('markdown').find((l) => l.getViewState().state?.file === path) ?? null;
-}
-
-/**
- * Shows the note of `c` and, in a pane to its right, the upstream file: side by side, never two
- * tabs of one group. One Upstream pane is reused. `from`: the pane already showing that upstream
- * file (a preview); it becomes the Upstream pane, so the page stays where it was.
- */
-export async function openCompare(app: App, c: Compare, from?: WorkspaceLeaf): Promise<void> {
-	const { workspace } = app;
-	const file = app.vault.getFileByPath(c.note);
-	if (!file) {
-		new Notice(`${c.note} is gone.`);
-		return;
-	}
-	if (from) {
-		// One Upstream pane: the preview's takes over from any other.
-		for (const other of workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)) if (other !== from) other.detach();
-		const open = leafShowing(app, c.note);
-		// Open in another group already: it stays there. Else it opens in a new pane to the left,
-		// and a tab of it beside the preview's goes: it moved.
-		if (!open || open.parent === from.parent) {
-			await workspace.createLeafBySplit(from, 'vertical', true).openFile(file);
-			open?.detach();
-		}
-		await showUpstream(app, from, c);
-		return;
-	}
-	let left = leafShowing(app, c.note);
-	if (!left) {
-		left = workspace.getLeaf(false);
-		await left.openFile(file);
-	}
-	let right = workspace.getLeavesOfType(VIEW_TYPE_UPSTREAM)[0] ?? null;
-	// A tab beside the note's would hide one of them: the pane moves to the note's right.
-	if (right && right.parent === left.parent) {
-		right.detach();
-		right = null;
-	}
-	await showUpstream(app, right ?? workspace.createLeafBySplit(left, 'vertical'), c);
-}
-
-async function showUpstream(app: App, leaf: WorkspaceLeaf, c: Compare): Promise<void> {
-	await leaf.setViewState({ type: VIEW_TYPE_UPSTREAM, active: true, state: { ...c } });
-	await app.workspace.revealLeaf(leaf);
-}
+import { openCompare } from '../compare/run.ts';
 
 /** Compares a changed upstream file, as a check at `head` found it, with its latest copy. */
 export async function compareChange(app: App, url: string, head: Head, change: ForkChange): Promise<void> {

@@ -3,7 +3,7 @@
 
 import { isSettled, latestFirst } from '../check/check.ts';
 import { copiesOf } from '../copy/copy.ts';
-import { openCompare } from '../fork/compare-run.ts';
+import { openCompare } from '../compare/run.ts';
 import { startFork } from '../fork/run.ts';
 import { mirrorFiles } from '../mirror/run.ts';
 import { updateMirror } from '../mirror/update-run.ts';

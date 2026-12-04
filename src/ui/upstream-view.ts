@@ -2,9 +2,9 @@
 // mirror, and what to do about the difference (docs/features/fork-update.md). src/fork/update-run.ts
 // does it; a mirror's update, src/mirror/update-run.ts.
 
-import { VIEW_TYPE_UPSTREAM } from '../fork/compare-run.ts';
-import { copyEdited, keepMine, loadCompare, overwrite, writeAlongside, type CompareInfo } from '../fork/update-run.ts';
-import { changedText, editedText, readCompare, type Compare } from '../fork/update.ts';
+import { changedText, editedText, readCompare, type Compare } from '../compare/compare.ts';
+import { copyEdited, loadCompare, VIEW_TYPE_UPSTREAM, type CompareInfo } from '../compare/run.ts';
+import { keepMine, overwrite, writeAlongside } from '../fork/update-run.ts';
 import { updateMirror } from '../mirror/update-run.ts';
 import type { Head } from '../remote/host.ts';
 import { ConfirmModal } from './confirm-modal.ts';
