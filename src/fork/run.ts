@@ -4,6 +4,7 @@ import { App, normalizePath, Notice, TFile } from 'obsidian';
 import { attachmentsText, noAttachments, troubled, type AttachmentsCopied } from '../copy/attachments.ts';
 import { copiesOf, firstByPath, inPathOrder, isCopyable, type CopySource } from '../copy/copy.ts';
 import { splitLink } from '../copy/link-text.ts';
+import { wrap } from '../copy/review.ts';
 import { webText } from '../copy/risk.ts';
 import { checkBeforeCopy, type CopyPlan } from '../copy/risk-run.ts';
 import { noteParts, writeWithProvenance } from '../copy/run.ts';
@@ -13,7 +14,7 @@ import { forkedMeta, mirrorFolderOf } from '../mirror/mirror.ts';
 import { scanForks, scanMirrors } from '../sources/forks.ts';
 import type { RemoteHost, Tree } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
-import { readMirrorMeta, writeForkMeta, type ForkMeta, type Mirror } from '../sources/fork-meta.ts';
+import { readMirrorMeta, setReview, writeForkMeta, type ForkMeta, type Mirror } from '../sources/fork-meta.ts';
 import { ForkModal } from '../ui/fork-modal.ts';
 import { ensureFolder } from '../util/vault.ts';
 import { copyForkAttachments, type ForkedNote } from './attachments-run.ts';
@@ -60,9 +61,10 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 		const moved: string[] = [];
 		const forked: ForkedNote[] = [];
 		let texts = new Map<string, string>();
+		let review = new Set<string>();
 		const one = async (fork: PlannedFork): Promise<TFile> => {
 			const mirror = mirrors.get(fork.path);
-			const { file, text } = mirror ? await forkMirror(app, mirror, normalizePath(fork.to)) : await forkTo(app, from, files, texts, fork);
+			const { file, text } = mirror ? await forkMirror(app, mirror, normalizePath(fork.to)) : await forkTo(app, from, files, texts, fork, review.has(fork.path));
 			if (mirror) moved.push(fork.path);
 			forked.push({ path: fork.path, text, to: file.path, mirrored: mirror !== undefined });
 			return file;
@@ -77,10 +79,11 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 					return mirrors.has(f.path) || text === undefined ? [] : [{ path: f.path, text }];
 				});
 				const preview = from.head ? (path: string) => ((previewing = true), void openPreview(app, data, from, path)) : undefined;
-				const a = await checkBeforeCopy(app, 'Fork', pages, { checked, preview });
+				const a = await checkBeforeCopy(app, 'Fork', pages, { checked, preview, review: true });
 				// Previewing, the modal closes: the user forks from the preview.
 				if (!a) return previewing ? null : 'Nothing was forked.';
 				asked = a;
+				review = a.review;
 			} catch (e) {
 				return errorText(e);
 			}
@@ -106,7 +109,9 @@ export async function startFork(plugin: PublicTxtPlugin, from: CopySource, paths
 			const att = await forkAttachments(app, host, from, files, mirrorFolderOf(data.communityFolder, from.folder, from.name), forked);
 			const skipped = asked.skip.size ? `Not forked, as you chose: ${[...asked.skip].join(', ')}.` : null;
 			const web = webText(asked.web.filter((p) => forked.some((f) => f.path === p)));
-			new Notice([told.text, skipped, web, ...attachmentsText(att)].filter((l) => l !== null).join('\n'), told.sticky || troubled(att) ? 0 : undefined);
+			const wrapped = forked.filter((f) => review.has(f.path)).map((f) => f.to);
+			const forReview = wrapped.length ? `Wrapped for review, as plain text: ${wrapped.join(', ')}. To make one a note, use Make this fork for review a note.` : null;
+			new Notice([told.text, forReview, skipped, web, ...attachmentsText(att)].filter((l) => l !== null).join('\n'), told.sticky || troubled(att) ? 0 : undefined);
 			// Opened once its attachments are there, so they show.
 			if (plan.length === 1 && written[0]) await app.workspace.getLeaf(false).openFile(written[0]);
 			void linkNew(app, written, work);
@@ -167,12 +172,12 @@ async function forkSeveral(from: CopySource, plan: readonly PlannedFork[], one: 
 }
 
 /** Writes the file as read at the source's head to its planned vault path as a fork. Gives the note and upstream's text. */
-async function forkTo(app: App, from: CopySource, files: Tree['files'], texts: ReadonlyMap<string, string>, fork: PlannedFork): Promise<{ file: TFile; text: string }> {
+async function forkTo(app: App, from: CopySource, files: Tree['files'], texts: ReadonlyMap<string, string>, fork: PlannedFork, review: boolean): Promise<{ file: TFile; text: string }> {
 	const blob = files.get(fork.path);
 	if (!from.head || !blob) throw new Error(`Not in ${from.head?.branch ?? from.name} any more.`);
 	const text = texts.get(blob);
 	if (text === undefined) throw new Error(`It can't be read from ${from.name}.`);
-	return { file: await writeFork(app, normalizePath(fork.to), text, newForkMeta(from, fork.path, from.head, blob, new Date())), text };
+	return { file: await writeFork(app, normalizePath(fork.to), text, newForkMeta(from, fork.path, from.head, blob, new Date()), review), text };
 }
 
 /**
@@ -233,7 +238,10 @@ function lookAt(app: App): VaultLook {
 	};
 }
 
-/** Creates the note at `path` with `text` and the fork's provenance keys added. Never overwrites. */
-export async function writeFork(app: App, path: string, text: string, meta: ForkMeta): Promise<TFile> {
-	return writeWithProvenance(app, path, text, (front) => writeForkMeta(front, meta));
+/** Creates the note at `path` with `text` and the fork's provenance keys added; `review`: wrapped for review. Never overwrites. */
+export async function writeFork(app: App, path: string, text: string, meta: ForkMeta, review = false): Promise<TFile> {
+	return writeWithProvenance(app, path, review ? wrap(text) : text, (front) => {
+		writeForkMeta(front, meta);
+		setReview(front, review);
+	});
 }

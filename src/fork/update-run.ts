@@ -7,12 +7,13 @@ import type PublicTxtPlugin from '../main.ts';
 import { isSettled, type ForkChange } from '../check/check.ts';
 import { copiesOf, isFrom } from '../copy/copy.ts';
 import { isEdited, type NoteParts } from '../copy/edited.ts';
+import { isWrapped, wrap } from '../copy/review.ts';
 import { checkBeforeCopy } from '../copy/risk-run.ts';
 import { noteParts as parts, overwriteWithProvenance } from '../copy/run.ts';
 import { scanForks } from '../sources/forks.ts';
 import type { DiffStat, Head } from '../remote/host.ts';
 import { errorText, vaultHost } from '../remote/vault-host.ts';
-import { clearForkMeta, readForkMeta, SEEN_GONE, setForkSeen, writeForkMeta, type ForkMeta } from '../sources/fork-meta.ts';
+import { clearForkMeta, readForkMeta, SEEN_GONE, setForkSeen, setReview, writeForkMeta, type ForkMeta } from '../sources/fork-meta.ts';
 import type { Follow } from '../sources/follow-note.ts';
 import { scanFollows } from '../sources/follows.ts';
 import { leafShowing } from './compare-run.ts';
@@ -77,7 +78,12 @@ export async function copyEdited(app: App, c: Compare, info: CompareInfo): Promi
 export async function overwrite(plugin: PublicTxtPlugin, c: Compare, info: CompareInfo): Promise<void> {
 	const { app } = plugin;
 	const { file, text: before, meta } = await copyOf(app, c);
-	await overwriteWithProvenance(app, file, before, info.text, (front) => writeForkMeta(front, updatedMeta(meta, c, c.blob, new Date())));
+	// Wrapped for review, it stays wrapped.
+	const wrapped = isWrapped(before);
+	await overwriteWithProvenance(app, file, before, wrapped ? wrap(info.text) : info.text, (front) => {
+		writeForkMeta(front, updatedMeta(meta, c, c.blob, new Date()));
+		setReview(front, wrapped);
+	});
 	await settle(plugin, c, info.follow, c.note);
 	new Notice(`Updated ${c.note} from ${info.follow.name}.`);
 	void linkNew(app, [file], { convert: true, match: false });
@@ -87,7 +93,9 @@ export async function overwrite(plugin: PublicTxtPlugin, c: Compare, info: Compa
 export async function writeAlongside(plugin: PublicTxtPlugin, c: Compare, info: CompareInfo): Promise<void> {
 	const { app } = plugin;
 	const path = alongsidePath(c.note, (p) => app.vault.getAbstractFileByPath(p) !== null);
-	const file = await writeFork(app, path, info.text, newForkMeta(info.follow, c.path, c, c.blob, new Date()));
+	// Beside a copy wrapped for review, wrapped too.
+	const wrapped = isWrapped((await copyOf(app, c)).text);
+	const file = await writeFork(app, path, info.text, newForkMeta(info.follow, c.path, c, c.blob, new Date()), wrapped);
 	await settle(plugin, c, info.follow, file.path);
 	new Notice(`Wrote upstream to ${file.path}.`);
 	void linkNew(app, [file], { convert: true, match: false });
@@ -203,7 +211,11 @@ async function updateCopies(app: App, source: Follow, head: Head, change: ForkCh
 				out.edited.push(note);
 				continue;
 			}
-			await overwriteWithProvenance(app, file, before, upstream, (front) => writeForkMeta(front, updatedMeta(meta, head, change.blob, new Date())));
+			const wrapped = isWrapped(before);
+			await overwriteWithProvenance(app, file, before, wrapped ? wrap(upstream) : upstream, (front) => {
+				writeForkMeta(front, updatedMeta(meta, head, change.blob, new Date()));
+				setReview(front, wrapped);
+			});
 			out.updated.push(note);
 			written.push(file);
 		} catch (e) {

@@ -7,7 +7,7 @@
 | Repo | `publictxt/obsidian-publictxt-remotes` |
 | Plugin `id` / name | `publictxt-remotes` / PublicTxt Remotes |
 | View types | `publictxt-check`, `publictxt-upstream`, `publictxt-preview` |
-| Command ids | `check-sources`, `open-check-view`, `mirror-file`, `stop-mirroring`, `fork-mirror`, `fork-file`, `preview-file`, `compare-fork`, `convert-links`, `match-links`, `fix-links`, `convert-link-at-cursor`, `match-link-at-cursor`, `fix-link-at-cursor`, `update-page-lists` |
+| Command ids | `check-sources`, `open-check-view`, `mirror-file`, `stop-mirroring`, `fork-mirror`, `fork-file`, `preview-file`, `compare-fork`, `unwrap-fork`, `convert-links`, `match-links`, `fix-links`, `convert-link-at-cursor`, `match-link-at-cursor`, `fix-link-at-cursor`, `update-page-lists` |
 
 ## Vocabulary
 
@@ -26,6 +26,7 @@
 | mirror | Upstream's copy of a page under the community folder, with `mirror_*` keys; overwritten by updates. Also the action |
 | attachment | A file that isn't Markdown a copy links or embeds: a mirror's copied with it (its blob SHA its provenance), a fork's when beside its note |
 | fork | The user's own note made from a source file, with `fork_*` keys |
+| fork for review | A fork whose text is wrapped whole in a fence, as plain text, with `fork_review: true`. Also the choice |
 | copy | A fork or mirror; for forks, one of the notes from one upstream file |
 | latest | The copy with the newest `fork_date`: the one compared |
 | settled | A copy needing nothing for an upstream blob: its `fork_blob` or `fork_seen` is it |

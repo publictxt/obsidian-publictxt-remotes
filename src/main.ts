@@ -12,6 +12,7 @@ import { VIEW_TYPE_PREVIEW } from './preview/run.ts';
 import { forkActiveMirror, forkFromSource, mirrorFromSource, previewFromSource } from './fork/command.ts';
 import { stopMirroringActive } from './mirror/run.ts';
 import { compareActiveFork, VIEW_TYPE_UPSTREAM } from './fork/compare-run.ts';
+import { unwrapActive } from './fork/review-run.ts';
 import { convertActive, fixActive, matchActive, type LinkWork } from './links/run.ts';
 import { workAtCursor } from './links/cursor-run.ts';
 import { ForkLists } from './fork/fork-lists.ts';
@@ -50,6 +51,7 @@ export default class PublicTxtPlugin extends Plugin {
 		this.addCommand({ id: 'fork-file', name: 'Fork a file from a source', callback: () => forkFromSource(this) });
 		this.addCommand({ id: 'preview-file', name: 'Preview a file from a source', callback: () => previewFromSource(this) });
 		this.addCommand({ id: 'compare-fork', name: 'Compare this fork with upstream', callback: () => void compareActiveFork(this.app, this.data) });
+		this.addCommand({ id: 'unwrap-fork', name: 'Make this fork for review a note', callback: () => void unwrapActive(this.app) });
 		this.addCommand({ id: 'convert-links', name: "Convert links in this note to the vault's link format", callback: () => void convertActive(this.app) });
 		this.addCommand({ id: 'match-links', name: 'Match links in this note', callback: () => void matchActive(this.app) });
 		this.addCommand({ id: 'fix-links', name: 'Fix links in this note (convert and match)', callback: () => void fixActive(this.app) });

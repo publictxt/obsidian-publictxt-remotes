@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isEdited, sameText } from '../src/copy/edited.ts';
+import { wrapBody } from '../src/copy/review.ts';
 import { forkMetaProps, type ForkMeta } from '../src/sources/fork-meta.ts';
 
 const sha = (c: string) => c.repeat(40);
@@ -24,6 +25,13 @@ test('isEdited: by the body, or a key of the user\'s', () => {
 	assert.ok(isEdited({ front: { title: 'A', tags: ['y', 'x'] }, body: forked.body }, forked));
 	assert.ok(isEdited({ front: { title: 'A' }, body: forked.body }, forked));
 	assert.ok(isEdited({ front: null, body: forked.body }, forked));
+});
+
+test('isEdited: not by wrapping for review, or fork_review; by an edit inside the wrapper', () => {
+	const forked = { front: { title: 'A' }, body: '```dataviewjs\nx\n```\n' };
+	const front = { ...forkMetaProps(META), fork_review: true, title: 'A' };
+	assert.ok(!isEdited({ front, body: wrapBody(forked.body) }, forked));
+	assert.ok(isEdited({ front, body: wrapBody('```dataviewjs\ny\n```\n') }, forked));
 });
 
 test('isEdited: not by converted links; by a link showing other words', () => {

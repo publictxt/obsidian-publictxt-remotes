@@ -18,8 +18,10 @@ JavaScript, Templater commands, HTML that runs or embeds, event handlers. That i
 `Found` less `web`. A page longer than `SCAN_LIMIT` asks too: the rest wasn't looked through.
 Web images and embeds alone ask nothing; the notice afterwards names the pages that have them.
 
-Written as is, never converted: a mirror is upstream's copy, and update and compare tell edits by
-matching the version it came from. `defused()` is for rendering only.
+Mirrors are written as is, never converted: a mirror is upstream's copy, and update and compare
+tell edits by matching the version it came from; a converted one would read as edited. Forks can
+be wrapped for review ([below](#fork-for-review)). `defused()` is for rendering only: its
+zero-width spaces are invisible, and in a note they would break queries and copied code unseen.
 
 ## When
 
@@ -41,13 +43,52 @@ matching the version it came from. `defused()` is for rendering only.
 One per batch (`askToCopy()`, `src/ui/copy-question.ts`), naming each page and what it holds, a
 sentence each (`runsText()`).
 
-- One page: **Preview**, **Cancel**, **Mirror anyway** / **Fork anyway** / **Update anyway**.
+- One page: **Preview**, **Cancel**, **Fork for review** (forks only), **Mirror anyway** / **Fork
+  anyway** / **Update anyway**.
 - Several: each page with a **Preview** link, then **Cancel**, **Mirror the others** (and so on:
-  when some pages ask nothing), **Mirror all anyway**.
+  when some pages ask nothing), **Fork for review** (the pages asked about wrapped, the others
+  as they are), **Mirror all anyway**.
 
 **Preview** writes nothing: the batch is cancelled, so nothing is half done, and the page opens
 in the Preview view, where it can be copied. Cancelling the fork question leaves the fork modal
 open, saying nothing was forked. Pages left out are named in the notice.
+
+## Fork for review
+
+The page written whole inside a fence, exactly as upstream wrote it (`wrap()`,
+`src/copy/review.ts`), and `fork_review: true` added:
+
+````text
+---
+…upstream's front matter, the fork_* keys, fork_review: true…
+---
+<!-- Forked as plain text to review: remove these fence lines to make it a note. -->
+`````made-safe-txt
+…the page, exactly as upstream wrote it…
+`````
+````
+
+- **Front matter stays outside**: the `fork_*` keys that make it a fork are written into it.
+- **The fence**: five backticks, or one more than the longest run of backticks at a line start
+  (up to three spaces in), so nothing in the page closes it. Always closed, last.
+- **What runs**: inside, code blocks, inline queries, HTML, embeds and links are all text: no
+  plugin runs them, and nothing is linked. Not Templater: it runs `<% %>` anywhere, fences and
+  front matter included. The question says so; reading Templater's settings to tell whether it
+  would comes later.
+- **Why wrap, not convert each form**: the text stays upstream's, so `fork_blob` stays true, and
+  forms nobody listed are covered too.
+
+Told by its text, not the key (`isWrapped()`): the comment line, the opening fence, and the same
+fence closing it, last. A key left after unwrapping by hand does no harm.
+
+- **Edited?** (`isEdited()`): a wrapped body is compared unwrapped, and `fork_review` is left out
+  like the `fork_*` keys. So compare, update and merge base work on upstream's text.
+- **Overwrite** and **Update selected forks** write a wrapped fork's new version wrapped; **Write
+  alongside** beside one writes wrapped.
+- **Make this fork for review a note** (command `unwrap-fork`, active note): unwraps it and
+  removes `fork_review`. When what it holds runs, it asks first, saying what. A change, not a
+  creation, so Templater's trigger on new files doesn't fire. Not wrapped: removes the key.
+- Links in a wrapped fork aren't converted: Obsidian sees none in a code block.
 
 ## Cost
 
@@ -59,5 +100,6 @@ the pages were read anyway, now all before the first is written.
 Pure: `src/copy/risk.ts` on `src/copy/safe.ts`. Vault: `src/copy/risk-run.ts`
 (`checkBeforeCopy()`), called from `mirrorFiles()` (`src/mirror/run.ts`) and `startFork()`
 (`src/fork/run.ts`), each with a `checked` option the Preview view sets; `updateMirror()`,
-`updateMirrors()` (`src/mirror/update-run.ts`); `updateForks()` (`src/fork/update-run.ts`). UI:
+`updateMirrors()` (`src/mirror/update-run.ts`); `updateForks()` (`src/fork/update-run.ts`).
+Fork for review: pure `src/copy/review.ts`; the command `src/fork/review-run.ts`. UI:
 `src/ui/copy-question.ts`.

@@ -17,6 +17,7 @@ Flat front matter keys, so Properties can show them. Upstream front matter is ke
 | `fork_blob` | Blob at fork time: change marker and merge base |
 | `fork_date` | ISO datetime with offset |
 | `fork_seen` | Upstream blob dealt with without taking it, or `gone`. Absent until then |
+| `fork_review` | `true`: the text is wrapped for review ([copy-safety.md](copy-safety.md#fork-for-review)). Not provenance |
 
 A note is a fork when `fork_path` and `fork_blob` are valid and it has a valid `fork_remote` or
 `fork_repo`. Writing a fork sets these and removes other `fork_*` and all `mirror_*` keys, so a
