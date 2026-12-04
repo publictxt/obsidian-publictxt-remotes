@@ -56,7 +56,8 @@ guess there can't leave anything live.
 
 **Alerts.** What a page holds that runs or loads once it is a note is told in a box under the
 header (`defuse()` finds it as it defuses, over the whole text, front matter included; once per
-load). A sentence each:
+load). The copy to render is made the first time it is rendered: a page only seen as source
+isn't rewritten. A sentence each:
 
 - Code blocks a plugin runs: `dataviewjs`, `datacorejs`/`jsx`/`ts`/`tsx`, `js-engine`,
   `meta-bind-js-view`, `run-*` (Execute Code), counted by language. Not `js` or `dataview`: shown

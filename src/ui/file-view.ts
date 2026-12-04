@@ -4,7 +4,7 @@
 
 import { Component, getFrontMatterInfo, ItemView, MarkdownRenderer, Notice, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import type PublicTxtPlugin from '../main.ts';
-import { anyFound, defuse, foundText, RENDER_LIMIT, shownText } from '../preview/safe.ts';
+import { anyFound, defuse, defused, foundText, RENDER_LIMIT, shownText } from '../preview/safe.ts';
 import { errorText } from '../remote/vault-host.ts';
 
 /** An upstream file's text, made ready to show once per load: drawing again doesn't scan it again. */
@@ -14,16 +14,25 @@ interface Page {
 	cut: boolean;
 	/** What it holds that isn't safe, a sentence each (`foundText`). */
 	alerts: string[];
-	/** Its body, front matter left out, safe to render (`defuse`); `null` when cut, as it isn't rendered. */
-	safe: string | null;
+	/**
+	 * Its body, front matter left out, safe to render (`defused`): made the first time it is
+	 * rendered, so a page only ever seen as source isn't rewritten. `null` when cut: never rendered.
+	 */
+	safeBody: (() => string) | null;
 }
 
 /** `text` made ready to show. What isn't safe is looked for in all of it, front matter too: Templater runs there. */
 function pageOf(text: string): Page {
 	const shown = shownText(text);
 	const { found } = defuse(text);
-	const safe = shown.cut ? null : defuse(text.slice(getFrontMatterInfo(text).contentStart)).text;
-	return { ...shown, alerts: anyFound(found) ? foundText(found) : [], safe };
+	const safeBody = shown.cut ? null : once(() => defused(text.slice(getFrontMatterInfo(text).contentStart)));
+	return { ...shown, alerts: anyFound(found) ? foundText(found) : [], safeBody };
+}
+
+/** `make`, run the first time it is asked for, then remembered. */
+function once(make: () => string): () => string {
+	let made: string | undefined;
+	return () => (made ??= make());
 }
 
 /** `S`: what is shown, the view's saved state. `I`: what was read for it. */
@@ -132,14 +141,14 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		if (page.alerts.length) alert(head, page.alerts);
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
-		if (this.showSource || page.safe === null) {
+		if (this.showSource || page.safeBody === null) {
 			body.createEl('pre', { cls: 'publictxt-source', text: page.text });
 			return;
 		}
 		body.addClass('markdown-rendered');
 		this.rendered = this.addChild(new Component());
 		// Not trusted yet: no plugin runs code from it, and nothing loads from the web.
-		void MarkdownRenderer.render(this.app, page.safe, body, this.linksFrom(s, info), this.rendered);
+		void MarkdownRenderer.render(this.app, page.safeBody(), body, this.linksFrom(s, info), this.rendered);
 	}
 
 	private onClick(e: MouseEvent): void {
