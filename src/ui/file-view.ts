@@ -8,6 +8,7 @@ import { alertOf, defuse, defused, RENDER_LIMIT, SCAN_LIMIT, shownText, type Ale
 import { errorText } from '../remote/vault-host.ts';
 import { diffTexts } from '../compare/diff.ts';
 import { drawDiff } from './diff-view.ts';
+import type { DiffLayout } from '../sources/schema.ts';
 
 /** How the file is shown: what changed, rendered, or its text as it is. */
 type Mode = 'changes' | 'rendered' | 'source';
@@ -175,6 +176,10 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		const bar = el.createDiv({ cls: 'publictxt-toolbar' });
 		if (modes.length > 1) segmented(bar, 'Show', modes.map(([m, label]) => [`mode:${m}`, label, m === this.mode]));
 		if (this.mode === 'changes' && comparisons.length > 1) segmented(bar, 'Compare', comparisons.map((c) => [`compare:${c.id}`, c.label, c === comparison]));
+		if (this.mode === 'changes' && comparison) {
+			const layout = this.plugin.data.diffLayout;
+			segmented(bar, 'Layout', [['layout:inline', 'Inline', layout === 'inline'], ['layout:split', 'Side by side', layout === 'split']]);
+		}
 
 		const body = el.createDiv({ cls: 'publictxt-upstream-body' });
 		if (this.mode === 'changes' && comparison) {
@@ -199,6 +204,10 @@ export abstract class FileView<S extends object, I> extends ItemView {
 		if (action.startsWith('mode:')) {
 			this.mode = action.slice('mode:'.length) as Mode;
 			this.render();
+		} else if (action.startsWith('layout:')) {
+			const diffLayout: DiffLayout = action === 'layout:split' ? 'split' : 'inline';
+			void this.plugin.save({ ...this.plugin.data, diffLayout });
+			this.redrawChanges();
 		} else if (action.startsWith('compare:')) {
 			this.comparison = action.slice('compare:'.length);
 			this.render();
@@ -225,7 +234,7 @@ export abstract class FileView<S extends object, I> extends ItemView {
 			stat.createSpan({ cls: 'publictxt-diff-added', text: `+${diff.added}` });
 			stat.createSpan({ cls: 'publictxt-diff-removed', text: `−${diff.removed}` });
 		}
-		drawDiff(body, diff);
+		drawDiff(body, diff, this.plugin.data.diffLayout);
 		if (this.scrollTo !== null) this.contentEl.scrollTop = this.scrollTo;
 		this.scrollTo = null;
 	}

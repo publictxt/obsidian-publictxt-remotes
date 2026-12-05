@@ -56,7 +56,12 @@ export interface PublicTxtData {
 	 * check view. Absent: the local copy. This computer's, as `localPaths` is.
 	 */
 	checkFrom: Record<string, CheckFrom>;
+	/** How the Upstream view lays out changes (docs/features/compare.md#changes). */
+	diffLayout: DiffLayout;
 }
+
+/** A diff's layout: one column, old and new lines in turn, or old beside new. */
+export type DiffLayout = 'inline' | 'split';
 
 /** Where a hosted source with a local copy is fetched from: the copy's folder, or its URL. */
 export type CheckFrom = 'local' | 'remote';
@@ -73,6 +78,7 @@ export const DEFAULT_DATA: PublicTxtData = {
 	state: {},
 	localPaths: {},
 	checkFrom: {},
+	diffLayout: 'inline',
 };
 
 /** Vault-relative folder without surrounding slashes, or `null`: none, or not a vault folder (`vaultFolderInput`). */
@@ -160,5 +166,6 @@ export function normalizeData(v: unknown): PublicTxtData {
 	const matchFolders = typeof r.matchFolders === 'boolean' ? r.matchFolders : DEFAULT_DATA.matchFolders;
 	const listMirrors = typeof r.listMirrors === 'boolean' ? r.listMirrors : DEFAULT_DATA.listMirrors;
 	const listForks = typeof r.listForks === 'boolean' ? r.listForks : DEFAULT_DATA.listForks;
-	return { version: DATA_VERSION, communityFolder, forkFolder, matchFolders, listMirrors, listForks, clonesFolder, gitPath, state, localPaths, checkFrom };
+	const diffLayout: DiffLayout = r.diffLayout === 'split' ? 'split' : 'inline';
+	return { version: DATA_VERSION, communityFolder, forkFolder, matchFolders, listMirrors, listForks, clonesFolder, gitPath, state, localPaths, checkFrom, diffLayout };
 }

@@ -24,6 +24,35 @@ export interface TextDiff {
 	removed: number;
 }
 
+/** A row of a side-by-side diff: the old line on the left, the new on the right; `null`, a blank. */
+export interface LinePair {
+	old: DiffLine | null;
+	new: DiffLine | null;
+}
+
+/**
+ * `lines` side by side: an unchanged line beside itself, the lines removed beside the lines added
+ * in their place, in order, the shorter side padded with blanks.
+ */
+export function sideBySide(lines: DiffLine[]): LinePair[] {
+	const pairs: LinePair[] = [];
+	let n = 0;
+	while (n < lines.length) {
+		const line = lines[n]!;
+		if (line.kind === 'same') {
+			pairs.push({ old: line, new: line });
+			n++;
+			continue;
+		}
+		const removed: DiffLine[] = [];
+		const added: DiffLine[] = [];
+		while (lines[n]?.kind === 'removed') removed.push(lines[n++]!);
+		while (lines[n]?.kind === 'added') added.push(lines[n++]!);
+		for (let k = 0; k < Math.max(removed.length, added.length); k++) pairs.push({ old: removed[k] ?? null, new: added[k] ?? null });
+	}
+	return pairs;
+}
+
 /** Past this many characters together, two texts aren't diffed: it would freeze the app. */
 export const DIFF_LIMIT = 2_000_000;
 /** Unchanged lines shown on each side of a change. */

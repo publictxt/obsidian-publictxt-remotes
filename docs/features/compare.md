@@ -33,7 +33,10 @@ Rendered safely, with alerts, and cut when too long, as a preview is ([preview.m
 
 A diff as a git client shows one: old and new line numbers, removed lines red and added green, the
 words that changed in them marked stronger, three unchanged lines around each change, longer
-unchanged stretches folded (selecting one shows it). **+12 −3** beside the switch. Text only,
+unchanged stretches folded (selecting one shows it). **+12 −3** beside the switch. **Inline**: one
+column, old and new numbers and a sign. **Side by side**: the old line left, the new right, lines
+removed beside the lines added in their place, a blank where a side has none (`sideBySide()`).
+The layout last chosen is kept (`diffLayout`). Text only,
 never rendered: nothing in it runs or loads. Two comparisons, the first shown first:
 
 - **Upstream changes**: the forked (or mirrored) version to this one. Not offered when the copy is
@@ -66,4 +69,4 @@ Pure: `src/compare/compare.ts` (what a compare is of, the header's sentences), `
 Vault: `src/compare/run.ts` (opening it, reading what it shows). Its entry points: `compareChange()`
 there (check view), `src/fork/compare-run.ts` (command), `src/ui/preview-view.ts`. Its actions: `src/fork/update-run.ts`,
 `src/mirror/update-run.ts`. UI: `src/ui/upstream-view.ts` (its comparisons) on `src/ui/file-view.ts` (shared with
-the Preview view: the switch, drawing changes), `src/ui/diff-view.ts` (a diff's DOM). `compare/` imports neither `fork/` nor `mirror/`: the view joins them.
+the Preview view: the switch, drawing changes), `src/ui/diff-view.ts` (a diff's DOM, either layout). `compare/` imports neither `fork/` nor `mirror/`: the view joins them.
