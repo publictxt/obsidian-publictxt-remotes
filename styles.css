@@ -289,13 +289,27 @@
 	color: var(--color-red);
 }
 
-/* A diff: old and new line numbers, a sign, the text. Each line's cells sit in one grid, so numbers align. */
+/* A diff. Each line's cells sit in one grid, so numbers align. Inline: old and new line numbers, a sign, the text. */
 .publictxt-upstream .publictxt-diff {
 	display: grid;
 	grid-template-columns: max-content max-content 1.5em minmax(0, 1fr);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	overflow: hidden;
+}
+
+/* Side by side: number, sign and text for the old line, then the same for the new. */
+.publictxt-upstream .publictxt-diff.is-split {
+	grid-template-columns: max-content 1.5em minmax(0, 1fr) max-content 1.5em minmax(0, 1fr);
+}
+
+.publictxt-upstream .publictxt-diff.is-split .publictxt-diff-num.is-new {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* No line on this side: the other side's lines were added or removed. */
+.publictxt-upstream .publictxt-diff.is-split .is-blank {
+	background-color: var(--background-secondary);
 }
 
 .publictxt-upstream .publictxt-diff-line {
@@ -331,27 +345,33 @@
 	user-select: text;
 }
 
-.publictxt-upstream .publictxt-diff-line.is-added > * {
+.publictxt-upstream .publictxt-diff-line.is-added > *,
+.publictxt-upstream .publictxt-diff.is-split .is-added {
 	background-color: rgba(var(--color-green-rgb), 0.12);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-num {
+.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-num,
+.publictxt-upstream .publictxt-diff.is-split .publictxt-diff-num.is-added {
 	background-color: rgba(var(--color-green-rgb), 0.2);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-removed > * {
+.publictxt-upstream .publictxt-diff-line.is-removed > *,
+.publictxt-upstream .publictxt-diff.is-split .is-removed {
 	background-color: rgba(var(--color-red-rgb), 0.12);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-num {
+.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-num,
+.publictxt-upstream .publictxt-diff.is-split .publictxt-diff-num.is-removed {
 	background-color: rgba(var(--color-red-rgb), 0.2);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-sign {
+.publictxt-upstream .publictxt-diff-line.is-added > .publictxt-diff-sign,
+.publictxt-upstream .publictxt-diff-sign.is-added {
 	color: var(--color-green);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-sign {
+.publictxt-upstream .publictxt-diff-line.is-removed > .publictxt-diff-sign,
+.publictxt-upstream .publictxt-diff-sign.is-removed {
 	color: var(--color-red);
 }
 
@@ -360,11 +380,13 @@
 	border-radius: 2px;
 }
 
-.publictxt-upstream .publictxt-diff-line.is-added .publictxt-diff-word {
+.publictxt-upstream .publictxt-diff-line.is-added .publictxt-diff-word,
+.publictxt-upstream .publictxt-diff-text.is-added .publictxt-diff-word {
 	background-color: rgba(var(--color-green-rgb), 0.35);
 }
 
-.publictxt-upstream .publictxt-diff-line.is-removed .publictxt-diff-word {
+.publictxt-upstream .publictxt-diff-line.is-removed .publictxt-diff-word,
+.publictxt-upstream .publictxt-diff-text.is-removed .publictxt-diff-word {
 	background-color: rgba(var(--color-red-rgb), 0.35);
 }
 

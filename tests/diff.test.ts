@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { myers, type Edit } from '../src/compare/myers.ts';
-import { diffTexts, linesOf, type DiffLine } from '../src/compare/diff.ts';
+import { diffTexts, linesOf, sideBySide, type DiffLine } from '../src/compare/diff.ts';
 import { changedWords } from '../src/compare/words.ts';
 
 /** `a` with `edits` applied: must give `b`. */
@@ -130,4 +130,12 @@ test('changedWords: lines split and joined keep their own segments', () => {
 	assert.equal(w.old.length, 2);
 	assert.equal(w.new.length, 1);
 	assert.deepEqual(w.new[0], [{ text: 'one two', changed: false }, { text: ' ', changed: true }, { text: 'three', changed: false }]);
+});
+
+test('sideBySide: removed beside added, padded, unchanged beside itself', () => {
+	const d = diffTexts('a\nb\nc\nd\n', 'a\nB\nx\ny\nd\n')!;
+	const pairs = sideBySide(d.rows[0]!.lines);
+	const text = (l: DiffLine | null) => (l ? l.segments.map((s) => s.text).join('') : '·');
+	assert.deepEqual(pairs.map((p) => `${text(p.old)}|${text(p.new)}`), ['a|a', 'b|B', 'c|x', '·|y', 'd|d']);
+	assert.deepEqual(sideBySide([]), []);
 });
